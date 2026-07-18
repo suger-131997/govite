@@ -1,13 +1,14 @@
 package main
 
 import (
-	app "app"
 	"context"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+
+	"app"
 
 	"github.com/suger-131997/govite"
 )
@@ -18,32 +19,27 @@ func main() {
 	)
 	flag.Parse()
 
-	viteServer := "http://localhost:5173"
-	workdir := "tmp"
-
-	// Cleanup workdir
-	if err := os.RemoveAll(workdir); err != nil {
-		log.Fatal(err)
-	}
-	if err := os.MkdirAll(workdir, os.ModePerm); err != nil {
+	dev, err := govite.NewDev()
+	if err != nil {
 		log.Fatal(err)
 	}
 
 	ctx := context.Background()
 
-	entryPointGenerator := govite.NewEntryPointGenerator(workdir, entryPointTmpl)
+	entryPointGenerator := dev.NewEntryPointGenerator(entryPointTmpl)
 	ctx = govite.WithEntryPointGenerator(ctx, entryPointGenerator)
 
 	propsTypeGenerator := govite.NewPropsTypeDefGenerator()
 	ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-	ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "Go + Vite Demo", viteServer, workdir)
+	ctx, err = dev.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	mux := app.NewRouter(ctx, http.FileServerFS(os.DirFS("./public")))
 
+	mux.Handle("/__govite/reload", dev.ReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
 	if err := entryPointGenerator.GenerateConfig(); err != nil {
@@ -94,6 +90,7 @@ const htmlTemplate = `
 </head>
 <body>
     <div id="root"></div>
+    {{ .ReloadScript }}
 </body>
 </html>
 `

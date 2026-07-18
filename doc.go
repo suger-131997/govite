@@ -13,9 +13,10 @@
 //
 // # 使い方
 //
-// [WithRenderCreatorForDev] または [WithRenderCreatorForProd] でレンダラーファクトリーを
-// [context.Context] に付与し、[NewPageHandler] でページハンドラーを作成したうえで、
-// [PageHandler.Handler] から [net/http.HandlerFunc] を取得してください。
+// 開発モードでは [NewDev]、本番モードでは [NewProd] で設定を作成し、
+// それぞれの WithRenderCreator メソッドでレンダラーファクトリーを [context.Context] に付与します。
+// [NewPageHandler] でページハンドラーを作成し、[PageHandler.Handler] から
+// [net/http.HandlerFunc] を取得してください。
 //
 // HTTP ステータスコードやページタイトルなどのページ固有の値は、
 // [WithStatusCode] や [WithTitle] を使ってコンテキスト経由で渡せます。

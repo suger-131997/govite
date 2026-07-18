@@ -27,9 +27,7 @@ type EntryPointGenerator struct {
 	entryPoints map[string]struct{}
 }
 
-// NewEntryPointGenerator は新しい EntryPointGenerator を生成します。
-// エントリーポイントファイルは workdir 以下書き出されます。entryPointTmpl をテンプレートとして使用します。
-func NewEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator {
+func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator {
 	return &EntryPointGenerator{
 		workdir:     workdir,
 		rootTmpl:    template.Must(template.New("root").Parse(entryPointTmpl)),
@@ -174,7 +172,7 @@ func (g *PropsTypeDefGenerator) Generate() error {
 	}
 
 	for pkgName, rts := range grouping {
-		if err := generatePropsTypeDef(strings.TrimLeft(pkgName, modulePath), rts); err != nil {
+		if err := generatePropsTypeDef(strings.TrimPrefix(pkgName, modulePath), rts); err != nil {
 			return err
 		}
 	}
@@ -269,7 +267,7 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 		buf.WriteString("\n")
 	}
 
-	return os.WriteFile(fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(pkgName, "/"), "/", ".")), buf.Bytes(), os.ModePerm)
+	return os.WriteFile(fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(pkgName, "/"), "/", ".")), buf.Bytes(), 0644)
 }
 
 func findModulePath() (string, error) {
