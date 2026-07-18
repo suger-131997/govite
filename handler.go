@@ -36,20 +36,24 @@ func NewPageHandler[T any](args PageHandlerConfig[T]) *PageHandler[T] {
 // レンダラーは一度だけ生成され、以降のリクエストで再利用されます。
 func (h *PageHandler[T]) Handler(ctx context.Context) http.HandlerFunc {
 	var renderer Renderer
-	var setupErr error
 	if rendererCreator, err := RenderCreatorFromContext(ctx); err != nil {
-		setupErr = err
-	} else if renderer, err = rendererCreator(ctx, h); err != nil {
-		setupErr = err
+		log.Fatalf(
+			"failed to get renderer creator from context at %s: %v",
+			h.entryPoint,
+			err,
+		)
+	} else {
+		if renderer, err = rendererCreator(ctx, h); err != nil {
+			log.Fatalf(
+				"failed to create renderer at %s: %v",
+				h.entryPoint,
+				err,
+			)
+		}
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.handleFunc(r, func(ctx context.Context, props T) {
-			if setupErr != nil {
-				http.Error(w, setupErr.Error(), http.StatusInternalServerError)
-				return
-			}
-
 			res, err := renderer.Render(ctx, props)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -66,8 +70,6 @@ func (h *PageHandler[T]) Handler(ctx context.Context) http.HandlerFunc {
 				log.Printf("failed to write response: %v", err)
 				return
 			}
-
-			return
 		})
 	}
 }

@@ -91,7 +91,7 @@ func main() {
     propsTypeGenerator := govite.NewPropsTypeDefGenerator()
     ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-    ctx, err := dev.WithRenderCreator(ctx, htmlTemplate, "My App")
+    ctx, err = dev.WithRenderCreator(ctx, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }

@@ -42,7 +42,7 @@ func main() {
 		port = "8080"
 	}
 	addr := ":" + port
-	fmt.Printf("Server started at http:/localhost%s\n", addr)
+	fmt.Printf("Server started at http://localhost%s\n", addr)
 
 	server := &http.Server{
 		Addr:    addr,

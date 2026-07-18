@@ -19,13 +19,17 @@ func NewUserHandler() *govite.PageHandler[UserDetailProps] {
 		HandleFunc: func(r *http.Request, render func(ctx context.Context, props UserDetailProps)) {
 			id, err := strconv.Atoi(r.PathValue("id"))
 			if err != nil {
-				render(r.Context(), UserDetailProps{Found: false})
+				ctx := r.Context()
+				govite.WithStatusCode(ctx, http.StatusNotFound)
+				render(ctx, UserDetailProps{Found: false})
 				return
 			}
 
 			for _, u := range dummyUsers {
 				if u.ID == id {
-					render(r.Context(), UserDetailProps{User: u, Found: true})
+					ctx := r.Context()
+					govite.WithStatusCode(ctx, http.StatusNotFound)
+					render(ctx, UserDetailProps{User: u, Found: true})
 					return
 				}
 			}

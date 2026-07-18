@@ -22,7 +22,7 @@ type Dev struct {
 type DevOption func(*Dev)
 
 // WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
-// デフォルトは "tmp" です。
+// デフォルトは "tmp/govite" です。
 func WithWorkdir(dir string) DevOption {
 	return func(d *Dev) {
 		d.workdir = dir

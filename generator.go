@@ -172,7 +172,7 @@ func (g *PropsTypeDefGenerator) Generate() error {
 	}
 
 	for pkgName, rts := range grouping {
-		if err := generatePropsTypeDef(strings.TrimLeft(pkgName, modulePath), rts); err != nil {
+		if err := generatePropsTypeDef(strings.TrimPrefix(pkgName, modulePath), rts); err != nil {
 			return err
 		}
 	}
@@ -267,7 +267,7 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 		buf.WriteString("\n")
 	}
 
-	return os.WriteFile(fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(pkgName, "/"), "/", ".")), buf.Bytes(), os.ModePerm)
+	return os.WriteFile(fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(pkgName, "/"), "/", ".")), buf.Bytes(), 0644)
 }
 
 func findModulePath() (string, error) {

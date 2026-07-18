@@ -7,7 +7,7 @@ import (
 
 type renderCreatorContextKey struct{}
 
-// RenderCreatorFromContext は [Dev.WithRenderCreator] または [WithRenderCreatorForProd] によって
+// RenderCreatorFromContext は [Dev.WithRenderCreator] または [Prod.WithRenderCreator] によって
 // ctx に格納されたレンダラーファクトリーを取り出します。
 // ファクトリーが見つからない場合、または格納された値の型が不正な場合はエラーを返します。
 func RenderCreatorFromContext(ctx context.Context) (func(ctx context.Context, handler pageHandler) (Renderer, error), error) {
