@@ -72,17 +72,16 @@ import (
     "context"
     "log"
     "net/http"
-    "os"
 
     "github.com/suger-131997/govite"
     "yourmodule/page"
 )
 
 func main() {
-    dev := govite.NewDev()
-
-    _ = os.RemoveAll(dev.Workdir())
-    _ = os.MkdirAll(dev.Workdir(), os.ModePerm)
+    dev, err := govite.NewDev()
+    if err != nil {
+        log.Fatal(err)
+    }
 
     ctx := context.Background()
 

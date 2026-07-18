@@ -1,13 +1,14 @@
 package main
 
 import (
-	app "app"
 	"context"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+
+	"app"
 
 	"github.com/suger-131997/govite"
 )
@@ -18,12 +19,8 @@ func main() {
 	)
 	flag.Parse()
 
-	dev := govite.NewDev()
-
-	if err := os.RemoveAll(dev.Workdir()); err != nil {
-		log.Fatal(err)
-	}
-	if err := os.MkdirAll(dev.Workdir(), os.ModePerm); err != nil {
+	dev, err := govite.NewDev()
+	if err != nil {
 		log.Fatal(err)
 	}
 
@@ -35,7 +32,7 @@ func main() {
 	propsTypeGenerator := govite.NewPropsTypeDefGenerator()
 	ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-	ctx, err := dev.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
+	ctx, err = dev.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}

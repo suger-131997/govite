@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"os"
 	"reflect"
 )
 
@@ -46,16 +47,25 @@ func WithReloadPath(path string) DevOption {
 }
 
 // NewDev は開発モードの設定を生成します。
-func NewDev(opts ...DevOption) *Dev {
+// workdir の初期化（削除と再作成）を行います。
+func NewDev(opts ...DevOption) (*Dev, error) {
 	d := &Dev{
-		workdir:    "tmp",
+		workdir:    "tmp/govite",
 		viteServer: "http://localhost:5173",
 		reloadPath: defaultReloadPath,
 	}
 	for _, opt := range opts {
 		opt(d)
 	}
-	return d
+
+	if err := os.RemoveAll(d.workdir); err != nil {
+		return nil, fmt.Errorf("failed to clean workdir: %w", err)
+	}
+	if err := os.MkdirAll(d.workdir, os.ModePerm); err != nil {
+		return nil, fmt.Errorf("failed to create workdir: %w", err)
+	}
+
+	return d, nil
 }
 
 // Workdir はエントリーポイントファイルの出力先ディレクトリを返します。
