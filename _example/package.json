@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k \"vite\" \"air\"",
     "build": "go run entrypoint/dev/main.go -gen && tsc -b && vite build && go build -o .bin/main ./entrypoint/prod/main.go",
     "build:frontend": "go run entrypoint/dev/main.go -gen && tsc -b && vite build",
     "preview": ".bin/main"
@@ -20,6 +20,6 @@
     "@vitejs/plugin-react": "^6.0.1",
     "typescript": "~6.0.2",
     "vite": "^8.0.10",
-    "vite-plugin-go-dev-runner": "file:../vite-plugin-go-dev-runner"
+    "concurrently": "^9.1.2"
   }
 }

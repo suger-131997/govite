@@ -13,17 +13,59 @@ import (
 
 type renderCreatorContextKey struct{}
 
+// DevOption は [WithRenderCreatorForDev] の動作をカスタマイズするオプションです。
+type DevOption func(*devConfig)
+
+type devConfig struct {
+	viteServer string
+	workdir    string
+	reloadPath string
+}
+
+// WithViteServer は Vite 開発サーバーの URL を変更します。
+// デフォルトは "http://localhost:5173" です。
+func WithViteServer(url string) DevOption {
+	return func(c *devConfig) {
+		c.viteServer = url
+	}
+}
+
+// WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
+// デフォルトは "tmp" です。
+func WithWorkdir(dir string) DevOption {
+	return func(c *devConfig) {
+		c.workdir = dir
+	}
+}
+
+// WithReloadPath はライブリロード用 SSE エンドポイントのパスを変更します。
+// デフォルトは "/__govite/reload" です。
+// [DevReloadHandler] をマウントするパスと一致させてください。
+func WithReloadPath(path string) DevOption {
+	return func(c *devConfig) {
+		c.reloadPath = path
+	}
+}
+
 // WithRenderCreatorForDev は開発モードのレンダラーファクトリーを ctx に付与します。
 // ファクトリーは初回使用時にエントリーポイントファイルと TypeScript の型定義を生成します。
-// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトル、
-// viteServer は起動中の Vite 開発サーバーの URL、workdir はエントリーポイントファイルの出力先ディレクトリです。
-func WithRenderCreatorForDev(ctx context.Context, htmlTemplate, defaultTitle, viteServer, workdir string) (context.Context, error) {
+// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトルです。
+func WithRenderCreatorForDev(ctx context.Context, htmlTemplate, defaultTitle string, opts ...DevOption) (context.Context, error) {
+	cfg := &devConfig{
+		viteServer: "http://localhost:5173",
+		workdir:    "tmp",
+		reloadPath: defaultReloadPath,
+	}
+	for _, opt := range opts {
+		opt(cfg)
+	}
+
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
 		return nil, err
 	}
 
-	return context.WithValue(ctx, renderCreatorContextKey{}, newDevRendererCreator(tmpl, defaultTitle, viteServer, workdir)), nil
+	return context.WithValue(ctx, renderCreatorContextKey{}, newDevRendererCreator(tmpl, defaultTitle, cfg.viteServer, cfg.workdir, cfg.reloadPath)), nil
 }
 
 // WithRenderCreatorForProd は本番モードのレンダラーファクトリーを ctx に付与します。
@@ -68,8 +110,9 @@ type devRenderer struct {
 	htmlTemplate *template.Template
 	defaultTitle string
 
-	viteServer string
-	workdir    string
+	viteServer   string
+	workdir      string
+	reloadScript string
 }
 
 type devRendererData struct {
@@ -80,7 +123,7 @@ type devRendererData struct {
 	EntryPoint string
 }
 
-func newDevRendererCreator(htmlTemplate *template.Template, defaultTitle, viteServer, workdir string) func(ctx context.Context, handler pageHandler) (Renderer, error) {
+func newDevRendererCreator(htmlTemplate *template.Template, defaultTitle, viteServer, workdir, reloadPath string) func(ctx context.Context, handler pageHandler) (Renderer, error) {
 	return func(ctx context.Context, handler pageHandler) (Renderer, error) {
 		entryPointGenerator, err := EntryPointGeneratorFromContext(ctx)
 		if err != nil {
@@ -111,6 +154,7 @@ func newDevRendererCreator(htmlTemplate *template.Template, defaultTitle, viteSe
 			defaultTitle: defaultTitle,
 			viteServer:   viteServer,
 			workdir:      workdir,
+			reloadScript: buildReloadScript(reloadPath),
 		}, nil
 	}
 }
@@ -138,6 +182,8 @@ func (r *devRenderer) Render(ctx context.Context, props any) ([]byte, error) {
 	if err := r.htmlTemplate.Execute(&buf, data); err != nil {
 		return nil, err
 	}
+
+	buf.WriteString(r.reloadScript)
 
 	return buf.Bytes(), nil
 }

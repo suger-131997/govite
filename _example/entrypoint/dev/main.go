@@ -18,7 +18,6 @@ func main() {
 	)
 	flag.Parse()
 
-	viteServer := "http://localhost:5173"
 	workdir := "tmp"
 
 	// Cleanup workdir
@@ -37,13 +36,14 @@ func main() {
 	propsTypeGenerator := govite.NewPropsTypeDefGenerator()
 	ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-	ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "Go + Vite Demo", viteServer, workdir)
+	ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	mux := app.NewRouter(ctx, http.FileServerFS(os.DirFS("./public")))
 
+	mux.Handle("/__govite/reload", govite.DevReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
 	if err := entryPointGenerator.GenerateConfig(); err != nil {

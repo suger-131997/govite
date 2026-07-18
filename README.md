@@ -68,6 +68,7 @@ export default function IndexPage({ name }: IndexProps) {
 - `EntryPointGenerator` でエントリポイントの TSX ファイルを自動生成する
 - `PropsTypeDefGenerator` で TypeScript 型定義ファイルを生成する
 - `WithRenderCreatorForDev` で開発用レンダラーをコンテキストに設定する
+- `DevReloadHandler` でライブリロード用の SSE エンドポイントをマウントする
 
 ```go
 package main
@@ -95,12 +96,13 @@ func main() {
     propsTypeGenerator := govite.NewPropsTypeDefGenerator()
     ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-    ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "My App", "http://localhost:5173", workdir)
+    ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }
 
     mux := http.NewServeMux()
+    mux.Handle("/__govite/reload", govite.DevReloadHandler())
     mux.HandleFunc("/", page.NewIndexHandler().Handler(ctx))
 
     entryPointGenerator.GenerateConfig()
@@ -154,22 +156,16 @@ func main() {
 
 ### 5. Vite の設定
 
-[`vite-plugin-go-dev-runner`](./vite-plugin-go-dev-runner) プラグインを使うことで、`npm run dev` 実行時に Go サーバーが自動的に起動します。
-
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import entriesConfig from './entries.gen.json'
-import goDevRunner from 'vite-plugin-go-dev-runner'
 
 export default defineConfig({
   plugins: [
     react(),
-    goDevRunner({
-      entry: path.resolve(__dirname, "./entrypoint/dev/main.go")
-    }),
   ],
   resolve: {
     alias: { '~': path.resolve(__dirname, "./") },
@@ -183,6 +179,30 @@ export default defineConfig({
   },
 })
 ```
+
+### 6. 開発サーバーの起動
+
+`npm run dev` で Vite と Go サーバーを同時に起動します。`concurrently` などのツールを使って並列実行してください。
+
+```json
+{
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"go run entrypoint/dev/main.go\""
+  }
+}
+```
+
+Go ファイルの変更時に自動リスタートしたい場合は、[`air`](https://github.com/air-verse/air) などのツールと組み合わせてください。
+
+```json
+{
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"air -- -run entrypoint/dev/main.go\""
+  }
+}
+```
+
+govite は開発モードで自動的にライブリロード用スクリプトを HTML に埋め込みます。Go サーバーが再起動すると、ブラウザが自動でリロードされます。
 
 ## API リファレンス
 
@@ -214,7 +234,7 @@ npm install
 npm run dev
 ```
 
-Vite が `:5173` で起動し、`vite-plugin-go-dev-runner` が Go サーバーを `:8080` で自動起動します。
+Vite が `:5173` で、Go サーバーが `:8080` で起動します。
 
 ### 本番ビルドと実行
 
