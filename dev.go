@@ -106,11 +106,12 @@ type devRenderer struct {
 }
 
 type devRendererData struct {
-	AppProps   template.JS
-	Title      string
-	ViteServer string
-	Workdir    string
-	EntryPoint string
+	AppProps     template.JS
+	Title        string
+	ViteServer   string
+	Workdir      string
+	EntryPoint   string
+	ReloadScript template.HTML
 }
 
 func newDevRendererCreator(htmlTemplate *template.Template, defaultTitle, viteServer, workdir, reloadPath string) func(ctx context.Context, handler pageHandler) (Renderer, error) {
@@ -161,19 +162,18 @@ func (r *devRenderer) Render(ctx context.Context, props any) ([]byte, error) {
 	}
 
 	data := devRendererData{
-		AppProps:   template.JS(propsJSON),
-		Title:      title,
-		ViteServer: r.viteServer,
-		Workdir:    r.workdir,
-		EntryPoint: r.entryPoint,
+		AppProps:     template.JS(propsJSON),
+		Title:        title,
+		ViteServer:   r.viteServer,
+		Workdir:      r.workdir,
+		EntryPoint:   r.entryPoint,
+		ReloadScript: template.HTML(r.reloadScript),
 	}
 
 	var buf bytes.Buffer
 	if err := r.htmlTemplate.Execute(&buf, data); err != nil {
 		return nil, err
 	}
-
-	buf.WriteString(r.reloadScript)
 
 	return buf.Bytes(), nil
 }

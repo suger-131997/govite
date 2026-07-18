@@ -90,6 +90,7 @@ const htmlTemplate = `
 </head>
 <body>
     <div id="root"></div>
+    {{ .ReloadScript }}
 </body>
 </html>
 `
