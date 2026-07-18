@@ -13,8 +13,8 @@
 //
 // # 使い方
 //
-// 開発モードでは [NewDev] で設定を作成し、[Dev.WithRenderCreator] でレンダラーファクトリーを
-// [context.Context] に付与します。本番モードでは [WithRenderCreatorForProd] を使用してください。
+// 開発モードでは [NewDev]、本番モードでは [NewProd] で設定を作成し、
+// それぞれの WithRenderCreator メソッドでレンダラーファクトリーを [context.Context] に付与します。
 // [NewPageHandler] でページハンドラーを作成し、[PageHandler.Handler] から
 // [net/http.HandlerFunc] を取得してください。
 //

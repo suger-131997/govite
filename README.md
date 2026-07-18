@@ -117,7 +117,6 @@ package main
 import (
     "context"
     "embed"
-    "encoding/json"
     "io/fs"
     "log"
     "net/http"
@@ -132,15 +131,14 @@ var dist embed.FS
 func main() {
     distFS, _ := fs.Sub(dist, "dist")
 
+    prod, err := govite.NewProd(distFS)
+    if err != nil {
+        log.Fatal(err)
+    }
+
     ctx := context.Background()
 
-    f, _ := distFS.Open(".vite/manifest.json")
-    defer f.Close()
-
-    var m govite.Manifest
-    json.NewDecoder(f).Decode(&m)
-
-    ctx, _ = govite.WithRenderCreatorForProd(ctx, htmlTemplate, "My App", m)
+    ctx, _ = prod.WithRenderCreator(ctx, htmlTemplate, "My App")
 
     mux := http.NewServeMux()
     mux.HandleFunc("/", page.NewIndexHandler().Handler(ctx))

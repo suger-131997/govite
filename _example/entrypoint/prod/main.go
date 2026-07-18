@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log"
@@ -21,24 +20,17 @@ var dist embed.FS
 func main() {
 	distFS, err := fs.Sub(dist, "dist")
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
+	}
+
+	prod, err := govite.NewProd(distFS)
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	ctx := context.Background()
 
-	f, err := distFS.Open(".vite/manifest.json")
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer f.Close()
-
-	var m govite.Manifest
-	err = json.NewDecoder(f).Decode(&m)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	ctx, err = govite.WithRenderCreatorForProd(ctx, htmlTemplate, "Go + Vite Demo", m)
+	ctx, err = prod.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -50,7 +42,7 @@ func main() {
 		port = "8080"
 	}
 	addr := ":" + port
-	fmt.Printf("Server started at http://0.0.0.0%s\n", addr)
+	fmt.Printf("Server started at http:/localhost%s\n", addr)
 
 	server := &http.Server{
 		Addr:    addr,

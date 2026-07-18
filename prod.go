@@ -6,19 +6,40 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"strings"
 )
 
-// WithRenderCreatorForProd は本番モードのレンダラーファクトリーを ctx に付与します。
-// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトル、
-// m はハッシュ付きアセット URL の解決に使用する Vite ビルドの [Manifest] です。
-func WithRenderCreatorForProd(ctx context.Context, htmlTemplate, defaultTitle string, m Manifest) (context.Context, error) {
+// Prod は本番モードの設定を保持し、Vite ビルド成果物からレンダラーを提供します。
+type Prod struct {
+	manifest Manifest
+}
+
+// NewProd は distFS から Vite のビルドマニフェストを読み込み、本番モードの設定を生成します。
+func NewProd(distFS fs.FS) (*Prod, error) {
+	f, err := distFS.Open(".vite/manifest.json")
+	if err != nil {
+		return nil, fmt.Errorf("failed to open manifest: %w", err)
+	}
+	defer f.Close()
+
+	var m Manifest
+	if err := json.NewDecoder(f).Decode(&m); err != nil {
+		return nil, fmt.Errorf("failed to decode manifest: %w", err)
+	}
+
+	return &Prod{manifest: m}, nil
+}
+
+// WithRenderCreator は本番モードのレンダラーファクトリーを ctx に付与します。
+// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトルです。
+func (p *Prod) WithRenderCreator(ctx context.Context, htmlTemplate, defaultTitle string) (context.Context, error) {
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
 		return nil, err
 	}
 
-	return context.WithValue(ctx, renderCreatorContextKey{}, newProdRendererCreator(tmpl, defaultTitle, m)), nil
+	return context.WithValue(ctx, renderCreatorContextKey{}, newProdRendererCreator(tmpl, defaultTitle, p.manifest)), nil
 }
 
 type prodRenderer struct {
