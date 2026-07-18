@@ -63,12 +63,7 @@ export default function IndexPage({ name }: IndexProps) {
 
 ### 3. 開発用エントリポイントを作成する
 
-開発用の `main.go` では以下を行います。
-
-- `EntryPointGenerator` でエントリポイントの TSX ファイルを自動生成する
-- `PropsTypeDefGenerator` で TypeScript 型定義ファイルを生成する
-- `WithRenderCreatorForDev` で開発用レンダラーをコンテキストに設定する
-- `DevReloadHandler` でライブリロード用の SSE エンドポイントをマウントする
+開発用の `main.go` では `govite.NewDev()` で開発モード設定を作成し、エントリポイント生成・レンダラー・ライブリロードを統一的に扱います。
 
 ```go
 package main
@@ -84,25 +79,26 @@ import (
 )
 
 func main() {
-    workdir := "tmp"
-    _ = os.RemoveAll(workdir)
-    _ = os.MkdirAll(workdir, os.ModePerm)
+    dev := govite.NewDev()
+
+    _ = os.RemoveAll(dev.Workdir())
+    _ = os.MkdirAll(dev.Workdir(), os.ModePerm)
 
     ctx := context.Background()
 
-    entryPointGenerator := govite.NewEntryPointGenerator(workdir, entryPointTmpl)
+    entryPointGenerator := dev.NewEntryPointGenerator(entryPointTmpl)
     ctx = govite.WithEntryPointGenerator(ctx, entryPointGenerator)
 
     propsTypeGenerator := govite.NewPropsTypeDefGenerator()
     ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-    ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "My App")
+    ctx, err := dev.WithRenderCreator(ctx, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }
 
     mux := http.NewServeMux()
-    mux.Handle("/__govite/reload", govite.DevReloadHandler())
+    mux.Handle("/__govite/reload", dev.ReloadHandler())
     mux.HandleFunc("/", page.NewIndexHandler().Handler(ctx))
 
     entryPointGenerator.GenerateConfig()

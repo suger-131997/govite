@@ -8,9 +8,7 @@ import (
 
 const defaultReloadPath = "/__govite/reload"
 
-// DevReloadHandler は開発モード用のライブリロード SSE エンドポイントを返します。
-// Go サーバーが再起動するとブラウザ側の接続が切断され、自動的にリロードされます。
-func DevReloadHandler() http.Handler {
+func devReloadHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !ok {

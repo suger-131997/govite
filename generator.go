@@ -27,9 +27,7 @@ type EntryPointGenerator struct {
 	entryPoints map[string]struct{}
 }
 
-// NewEntryPointGenerator は新しい EntryPointGenerator を生成します。
-// エントリーポイントファイルは workdir 以下書き出されます。entryPointTmpl をテンプレートとして使用します。
-func NewEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator {
+func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator {
 	return &EntryPointGenerator{
 		workdir:     workdir,
 		rootTmpl:    template.Must(template.New("root").Parse(entryPointTmpl)),

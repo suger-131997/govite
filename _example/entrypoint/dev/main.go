@@ -18,32 +18,31 @@ func main() {
 	)
 	flag.Parse()
 
-	workdir := "tmp"
+	dev := govite.NewDev()
 
-	// Cleanup workdir
-	if err := os.RemoveAll(workdir); err != nil {
+	if err := os.RemoveAll(dev.Workdir()); err != nil {
 		log.Fatal(err)
 	}
-	if err := os.MkdirAll(workdir, os.ModePerm); err != nil {
+	if err := os.MkdirAll(dev.Workdir(), os.ModePerm); err != nil {
 		log.Fatal(err)
 	}
 
 	ctx := context.Background()
 
-	entryPointGenerator := govite.NewEntryPointGenerator(workdir, entryPointTmpl)
+	entryPointGenerator := dev.NewEntryPointGenerator(entryPointTmpl)
 	ctx = govite.WithEntryPointGenerator(ctx, entryPointGenerator)
 
 	propsTypeGenerator := govite.NewPropsTypeDefGenerator()
 	ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
 
-	ctx, err := govite.WithRenderCreatorForDev(ctx, htmlTemplate, "Go + Vite Demo")
+	ctx, err := dev.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	mux := app.NewRouter(ctx, http.FileServerFS(os.DirFS("./public")))
 
-	mux.Handle("/__govite/reload", govite.DevReloadHandler())
+	mux.Handle("/__govite/reload", dev.ReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
 	if err := entryPointGenerator.GenerateConfig(); err != nil {
