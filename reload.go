@@ -39,5 +39,5 @@ func devReloadHandler() http.Handler {
 }
 
 func buildReloadScript(path string) string {
-	return `<script>(function(){var c=false;function t(){var e=new EventSource("` + path + `");e.onopen=function(){if(c){location.reload()}c=true};e.onerror=function(){e.close();setTimeout(t,500)}}t()})()</script>`
+	return `<script>(function(){var c=false,e;function t(){e=new EventSource("` + path + `");e.onopen=function(){if(c){location.reload()}c=true};e.onerror=function(){e.close();setTimeout(t,500)}}addEventListener("pagehide",function(){if(e)e.close()});t()})()</script>`
 }
