@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"net/http"
 	"path"
 
@@ -12,12 +11,12 @@ import (
 	"github.com/suger-131997/govite"
 )
 
-func NewRouter(ctx context.Context, hb *govite.HandlerBuilder, fsHandler http.Handler) *http.ServeMux {
+func NewRouter(f *govite.HandlerFactory, fsHandler http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", func() func(writer http.ResponseWriter, request *http.Request) {
-		indexHandler := hb.Handle(page.NewIndexHandler())
-		notFoundHandler := hb.Handle(page.NewNotFoundHandler())
+		indexHandler := f.Create(page.NewIndexHandler())
+		notFoundHandler := f.Create(page.NewNotFoundHandler())
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 				indexHandler(w, r)
@@ -33,11 +32,11 @@ func NewRouter(ctx context.Context, hb *govite.HandlerBuilder, fsHandler http.Ha
 		}
 	}())
 
-	mux.HandleFunc("/users", hb.Handle(page.NewUsersHandler()))
-	mux.HandleFunc("/users/{id}", hb.Handle(page.NewUserHandler()))
-	mux.HandleFunc("/about", hb.Handle(page.NewAboutHandler()))
-	mux.HandleFunc("/about/nested", hb.Handle(about.NewIndexHandler()))
-	mux.HandleFunc("/about/nested/nested", hb.Handle(nested.NewIndexHandler()))
+	mux.HandleFunc("/users", f.Create(page.NewUsersHandler()))
+	mux.HandleFunc("/users/{id}", f.Create(page.NewUserHandler()))
+	mux.HandleFunc("/about", f.Create(page.NewAboutHandler()))
+	mux.HandleFunc("/about/nested", f.Create(about.NewIndexHandler()))
+	mux.HandleFunc("/about/nested/nested", f.Create(nested.NewIndexHandler()))
 
 	return mux
 }

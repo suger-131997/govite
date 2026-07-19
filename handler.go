@@ -7,8 +7,8 @@ import (
 )
 
 // PageHandler は props の型 T をパラメーターとするジェネリックな HTTP ページハンドラーです。
-// リクエスト処理をユーザーが提供する関数に委譲し、コンテキストに付与されたレンダラーを使って
-// HTML レスポンスを生成します。
+// リクエスト処理をユーザーが提供する関数に委譲し、[HandlerFactory.Create] によって
+// 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
 	handleFunc func(r *http.Request, render func(ctx context.Context, props T))
@@ -40,12 +40,17 @@ func (h *PageHandler[T]) EntryPoint() string {
 // リフレクションで props の型 T を取得するためだけに存在します。削除しないでください。
 func (h *PageHandler[T]) DescribeProps(t T) {}
 
-type HandlerBuilder struct {
-	rendererCreator RendererCreator
+// HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
+// [net/http.HandlerFunc] を構築します。
+// 開発モードでは [NewDev]、本番モードでは [NewProd] で生成します。
+type HandlerFactory struct {
+	rendererFactory RendererFactory
 }
 
-func (hb *HandlerBuilder) Handle[T any](h *PageHandler[T]) http.HandlerFunc {
-	renderer, err := hb.rendererCreator.Create(h)
+// Create は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
+// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合はプログラムを終了します。
+func (hf *HandlerFactory) Create[T any](h *PageHandler[T]) http.HandlerFunc {
+	renderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
 		log.Fatalf(
 			"failed to create renderer at %s: %v",

@@ -4,7 +4,8 @@ import (
 	"context"
 )
 
-type RendererCreator interface {
+// RendererFactory は [pageHandler] からモード固有の [Renderer] を生成するインターフェースです。
+type RendererFactory interface {
 	Create(handler pageHandler) (Renderer, error)
 }
 

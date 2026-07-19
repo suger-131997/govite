@@ -10,22 +10,27 @@ import (
 	"reflect"
 )
 
-type DevHandlerBuilder struct {
-	*HandlerBuilder
+// Dev は開発モードの [HandlerFactory] と付随するジェネレーターを保持します。
+// [NewDev] で生成します。
+type Dev struct {
+	*HandlerFactory
 	entryPointGenerator   *EntryPointGenerator
 	propsTypeDefGenerator *PropsTypeDefGenerator
 	workdir               string
 	reloadPath            string
 }
 
-func (dhb *DevHandlerBuilder) EntryPointGenerator() *EntryPointGenerator {
-	return dhb.entryPointGenerator
+// EntryPointGenerator はエントリーポイントファイルの生成に使用する [EntryPointGenerator] を返します。
+func (d *Dev) EntryPointGenerator() *EntryPointGenerator {
+	return d.entryPointGenerator
 }
 
-func (dhb *DevHandlerBuilder) PropsTypeDefGenerator() *PropsTypeDefGenerator {
-	return dhb.propsTypeDefGenerator
+// PropsTypeDefGenerator は TypeScript 型定義の生成に使用する [PropsTypeDefGenerator] を返します。
+func (d *Dev) PropsTypeDefGenerator() *PropsTypeDefGenerator {
+	return d.propsTypeDefGenerator
 }
 
+// DevOption は [NewDev] の動作をカスタマイズするオプションです。
 type DevOption func(*devConfig)
 
 type devConfig struct {
@@ -34,29 +39,39 @@ type devConfig struct {
 	reloadPath string
 }
 
+// WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
+// デフォルトは "tmp/govite" です。
 func WithWorkdir(dir string) DevOption {
 	return func(c *devConfig) {
 		c.workdir = dir
 	}
 }
 
+// WithViteServer は Vite 開発サーバーの URL を変更します。
+// デフォルトは "http://localhost:5173" です。
 func WithViteServer(url string) DevOption {
 	return func(c *devConfig) {
 		c.viteServer = url
 	}
 }
 
+// WithReloadPath はライブリロード用 SSE エンドポイントのパスを変更します。
+// デフォルトは "/__govite/reload" です。
+// [DevReloadHandler] をマウントするパスと一致させてください。
 func WithReloadPath(path string) DevOption {
 	return func(c *devConfig) {
 		c.reloadPath = path
 	}
 }
 
-func NewDevHandlerBuilder(
+// NewDev は開発モードの [Dev] を生成します。
+// workdir の初期化（削除と再作成）、[EntryPointGenerator] および [PropsTypeDefGenerator] の
+// 作成を行い、HTML テンプレートをパースしてレンダラーを構成します。
+func NewDev(
 	entryPointTmpl string,
 	htmlTemplate, defaultTitle string,
 	opts ...DevOption,
-) (*DevHandlerBuilder, error) {
+) (*Dev, error) {
 	cfg := &devConfig{
 		workdir:    "tmp/govite",
 		viteServer: "http://localhost:5173",
@@ -81,9 +96,9 @@ func NewDevHandlerBuilder(
 	epg := newEntryPointGenerator(cfg.workdir, entryPointTmpl)
 	ptg := NewPropsTypeDefGenerator()
 
-	return &DevHandlerBuilder{
-		HandlerBuilder: &HandlerBuilder{
-			rendererCreator: &devRendererCreator{
+	return &Dev{
+		HandlerFactory: &HandlerFactory{
+			rendererFactory: &devRendererFactory{
 				entryPointGenerator:   epg,
 				propsTypeDefGenerator: ptg,
 				htmlTemplate:          tmpl,
@@ -100,7 +115,7 @@ func NewDevHandlerBuilder(
 	}, nil
 }
 
-type devRendererCreator struct {
+type devRendererFactory struct {
 	entryPointGenerator   *EntryPointGenerator
 	propsTypeDefGenerator *PropsTypeDefGenerator
 
@@ -112,8 +127,8 @@ type devRendererCreator struct {
 	reloadPath string
 }
 
-func (rc *devRendererCreator) Create(handler pageHandler) (Renderer, error) {
-	err := rc.entryPointGenerator.Generate(handler.EntryPoint())
+func (rf *devRendererFactory) Create(handler pageHandler) (Renderer, error) {
+	err := rf.entryPointGenerator.Generate(handler.EntryPoint())
 	if err != nil {
 		return nil, err
 	}
@@ -124,15 +139,15 @@ func (rc *devRendererCreator) Create(handler pageHandler) (Renderer, error) {
 		return nil, fmt.Errorf("page handler %T does not implement DescribeProps method", handler)
 	}
 
-	rc.propsTypeDefGenerator.RegisterPropsType(m.Type.In(1))
+	rf.propsTypeDefGenerator.RegisterPropsType(m.Type.In(1))
 
 	return &devRenderer{
 		entryPoint:   handler.EntryPoint(),
-		htmlTemplate: rc.htmlTemplate,
-		defaultTitle: rc.defaultTitle,
-		viteServer:   rc.viteServer,
-		workdir:      rc.workdir,
-		reloadScript: buildReloadScript(rc.reloadPath),
+		htmlTemplate: rf.htmlTemplate,
+		defaultTitle: rf.defaultTitle,
+		viteServer:   rf.viteServer,
+		workdir:      rf.workdir,
+		reloadScript: buildReloadScript(rf.reloadPath),
 	}, nil
 }
 

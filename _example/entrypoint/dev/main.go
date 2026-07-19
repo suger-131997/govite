@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -19,23 +18,21 @@ func main() {
 	)
 	flag.Parse()
 
-	hb, err := govite.NewDevHandlerBuilder(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
+	dev, err := govite.NewDev(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	ctx := context.Background()
-
-	mux := app.NewRouter(ctx, hb.HandlerBuilder, http.FileServerFS(os.DirFS("./public")))
+	mux := app.NewRouter(dev.HandlerFactory, http.FileServerFS(os.DirFS("./public")))
 
 	mux.Handle("/__govite/reload", govite.DevReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
-	if err := hb.EntryPointGenerator().GenerateConfig(); err != nil {
+	if err := dev.EntryPointGenerator().GenerateConfig(); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := hb.PropsTypeDefGenerator().Generate(); err != nil {
+	if err := dev.PropsTypeDefGenerator().Generate(); err != nil {
 		log.Fatal(err)
 	}
 

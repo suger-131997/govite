@@ -10,14 +10,18 @@ import (
 	"strings"
 )
 
-type ProdHandlerBuilder struct {
-	*HandlerBuilder
+// Prod は本番モードの [HandlerFactory] を保持します。
+// [NewProd] で生成します。
+type Prod struct {
+	*HandlerFactory
 }
 
-func NewProdHandlerBuilder(
+// NewProd は distFS から Vite のビルドマニフェストを読み込み、
+// 本番モードの [Prod] を生成します。
+func NewProd(
 	distFS fs.FS,
 	htmlTemplate, defaultTitle string,
-) (*ProdHandlerBuilder, error) {
+) (*Prod, error) {
 	f, err := distFS.Open(".vite/manifest.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open manifest: %w", err)
@@ -34,9 +38,9 @@ func NewProdHandlerBuilder(
 		return nil, err
 	}
 
-	return &ProdHandlerBuilder{
-		HandlerBuilder: &HandlerBuilder{
-			rendererCreator: &prodRendererCreator{
+	return &Prod{
+		HandlerFactory: &HandlerFactory{
+			rendererFactory: &prodRendererFactory{
 				htmlTemplate: tmpl,
 				defaultTitle: defaultTitle,
 				manifest:     m,
@@ -45,24 +49,24 @@ func NewProdHandlerBuilder(
 	}, nil
 }
 
-type prodRendererCreator struct {
+type prodRendererFactory struct {
 	htmlTemplate *template.Template
 	defaultTitle string
 	manifest     Manifest
 }
 
-func (rc *prodRendererCreator) Create(handler pageHandler) (Renderer, error) {
-	chunk := rc.manifest.EntryPoint(handler.EntryPoint())
+func (rf *prodRendererFactory) Create(handler pageHandler) (Renderer, error) {
+	chunk := rf.manifest.EntryPoint(handler.EntryPoint())
 	if chunk == nil {
 		return nil, fmt.Errorf("entry point chunk not found: %s", handler.EntryPoint())
 	}
 
 	return &prodRenderer{
-		htmlTemplate:   rc.htmlTemplate,
-		defaultTitle:   rc.defaultTitle,
-		styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, rc.manifest.StyleSheets(chunk.Src)...),
-		modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, rc.manifest.Module(chunk.Src)),
-		preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, rc.manifest.PreloadModules(chunk.Src)...),
+		htmlTemplate:   rf.htmlTemplate,
+		defaultTitle:   rf.defaultTitle,
+		styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, rf.manifest.StyleSheets(chunk.Src)...),
+		modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, rf.manifest.Module(chunk.Src)),
+		preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, rf.manifest.PreloadModules(chunk.Src)...),
 	}, nil
 }
 
