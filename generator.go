@@ -44,14 +44,14 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 
 	g.entryPoints[entryPoint] = struct{}{}
 
-	p := filepath.Join(g.workdir, entryPoint)
+	outputPath := filepath.Join(g.workdir, entryPoint)
 
-	err := os.MkdirAll(path.Dir(p), os.ModePerm)
+	err := os.MkdirAll(path.Dir(outputPath), os.ModePerm)
 	if err != nil {
 		return err
 	}
 
-	f, err := os.Create(p)
+	f, err := os.Create(outputPath)
 	if err != nil {
 		return err
 	}
@@ -71,13 +71,13 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 // このファイルは登録済みエントリーポイント名と絶対パスのマッピングを持ち、
 // vite.config.ts でビルド入力の設定に使用します。
 func (g *EntryPointGenerator) GenerateConfig() error {
-	m := make(map[string]string, len(g.entryPoints))
+	entries := make(map[string]string, len(g.entryPoints))
 
 	for entryPoint := range g.entryPoints {
-		m[entryPoint] = filepath.Join(g.workdir, entryPoint)
+		entries[entryPoint] = filepath.Join(g.workdir, entryPoint)
 	}
 
-	b, err := json.MarshalIndent(m, "", "  ")
+	b, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -164,8 +164,8 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 			typeName := t.Name()
 			if typeName == "" {
 				// 匿名構造体
-				var s bytes.Buffer
-				s.WriteString("{\n")
+				var b bytes.Buffer
+				b.WriteString("{\n")
 				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
@@ -176,16 +176,16 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 						parts := strings.Split(tag, ",")
 						fieldName = parts[0]
 					}
-					s.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
+					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
 				}
-				s.WriteString("}")
-				return s.String()
+				b.WriteString("}")
+				return b.String()
 			}
 
 			if !generatedTypes[t] {
 				generatedTypes[t] = true
-				var s bytes.Buffer
-				s.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
+				var b bytes.Buffer
+				b.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
 				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
@@ -196,10 +196,10 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 						parts := strings.Split(tag, ",")
 						fieldName = parts[0]
 					}
-					s.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
+					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
 				}
-				s.WriteString("}\n")
-				typeDefinitions = append(typeDefinitions, s.String())
+				b.WriteString("}\n")
+				typeDefinitions = append(typeDefinitions, b.String())
 			}
 			return typeName
 		case reflect.Interface:

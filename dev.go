@@ -108,13 +108,13 @@ func (rf *devRendererFactory) Create(handler pageHandler) (Renderer, error) {
 		return nil, err
 	}
 
-	pt := reflect.TypeOf(handler)
-	m, ok := pt.MethodByName("DescribeProps")
+	handlerType := reflect.TypeOf(handler)
+	method, ok := handlerType.MethodByName("DescribeProps")
 	if !ok {
 		return nil, fmt.Errorf("page handler %T does not implement DescribeProps method", handler)
 	}
 
-	rf.propsTypeDefGenerator.RegisterPropsType(m.Type.In(1))
+	rf.propsTypeDefGenerator.RegisterPropsType(method.Type.In(1))
 
 	return &devRenderer{
 		entryPoint:   handler.EntryPoint(),

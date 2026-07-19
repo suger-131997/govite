@@ -14,7 +14,7 @@
 // # 使い方
 //
 // 開発モードでは [Dev]、本番モードでは [Prod] で [HandlerFactory] を作成します。
-// [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Create] で
+// [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Handler] で
 // [net/http.HandlerFunc] を取得してください。
 //
 // HTTP ステータスコードやページタイトルなどのページ固有の値は、
