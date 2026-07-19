@@ -21,12 +21,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	prod, err := govite.NewProd(distFS, htmlTemplate, "Go + Vite Demo")
+	hf, err := govite.Prod(distFS, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	mux := app.NewRouter(prod.HandlerFactory, http.FileServerFS(distFS))
+	mux, err := app.NewRouter(hf, http.FileServerFS(distFS))
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {

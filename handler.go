@@ -2,7 +2,7 @@ package govite
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 )
 
@@ -48,15 +48,11 @@ type HandlerFactory struct {
 }
 
 // Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
-// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合はプログラムを終了します。
+// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合は panic します。
 func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 	renderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
-		log.Fatalf(
-			"failed to create renderer at %s: %v",
-			h.entryPoint,
-			err,
-		)
+		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -73,10 +69,8 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 				w.WriteHeader(statusCode)
 			}
 
-			if _, err := w.Write(b); err != nil {
-				log.Printf("failed to write response: %v", err)
-				return
-			}
+			// Write の失敗は主にクライアント切断が原因であり、対処不要のため無視する。
+			_, _ = w.Write(b)
 		})
 	}
 }

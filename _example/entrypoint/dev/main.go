@@ -23,7 +23,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	mux := app.NewRouter(hf, http.FileServerFS(os.DirFS("./public")))
+	mux, err := app.NewRouter(hf, http.FileServerFS(os.DirFS("./public")))
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	mux.Handle("/__govite/reload", govite.DevReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
