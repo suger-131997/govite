@@ -72,13 +72,13 @@ func Dev(
 		return nil, nil, nil, err
 	}
 
-	epg := newEntryPointGenerator(cfg.workdir, entryPointTmpl)
-	ptg := newPropsTypeDefGenerator()
+	entryPointGen := newEntryPointGenerator(cfg.workdir, entryPointTmpl)
+	propsTypeDefGen := newPropsTypeDefGenerator()
 
 	hf := &HandlerFactory{
 		rendererFactory: &devRendererFactory{
-			entryPointGenerator:   epg,
-			propsTypeDefGenerator: ptg,
+			entryPointGenerator:   entryPointGen,
+			propsTypeDefGenerator: propsTypeDefGen,
 			htmlTemplate:          tmpl,
 			defaultTitle:          defaultTitle,
 			viteServer:            cfg.viteServer,
@@ -87,7 +87,7 @@ func Dev(
 		},
 	}
 
-	return hf, epg, ptg, nil
+	return hf, entryPointGen, propsTypeDefGen, nil
 }
 
 type devRendererFactory struct {

@@ -4,8 +4,8 @@ import "context"
 
 type statusCodeKey struct{}
 
-// WithStatusCode は statusCode を ctx に格納し、[PageHandler] が HTTP レスポンスのステータスコードとして
-// 書き出せるようにします。レンダーコールバックを呼び出す前に HandleFunc 内で呼び出してください。
+// WithStatusCode は statusCode を ctx に格納し、[PageHandler] で HTTP レスポンスのステータスコードを
+// 指定できるようにします。レンダーコールバックを呼び出す前に [PageHandlerConfig].HandleFunc 内で呼び出してください。
 func WithStatusCode(ctx context.Context, statusCode int) context.Context {
 	return context.WithValue(ctx, statusCodeKey{}, statusCode)
 }

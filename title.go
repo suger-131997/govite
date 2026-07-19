@@ -5,8 +5,8 @@ import "context"
 type titleKey struct{}
 
 // WithTitle は title を ctx に格納し、レンダラーが HTML ページタイトルとして使用できるようにします。
-// レンダーコールバックを呼び出す前に HandleFunc 内で呼び出してください。
-// 設定しない場合、レンダラーはセットアップ時に指定されたデフォルトタイトルを使用します。
+// レンダーコールバックを呼び出す前に [PageHandlerConfig].HandleFunc 内で呼び出してください。
+// 設定しない場合、 [Dev] または [Prod] の呼び出し時に指定されたデフォルトタイトルを使用します。
 func WithTitle(ctx context.Context, title string) context.Context {
 	return context.WithValue(ctx, titleKey{}, title)
 }

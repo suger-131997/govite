@@ -61,16 +61,16 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.handleFunc(r, func(ctx context.Context, props T) {
-			w.Header().Set("Content-Type", "text/html")
-
-			if statusCode, ok := StatusCodeFromContext(ctx); ok {
-				w.WriteHeader(statusCode)
-			}
-
 			b, err := renderer.Render(ctx, props)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
+			}
+
+			w.Header().Set("Content-Type", "text/html")
+
+			if statusCode, ok := StatusCodeFromContext(ctx); ok {
+				w.WriteHeader(statusCode)
 			}
 
 			if _, err := w.Write(b); err != nil {
