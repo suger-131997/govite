@@ -1,6 +1,7 @@
 package main
 
 import (
+	"app"
 	"context"
 	"embed"
 	"fmt"
@@ -8,8 +9,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-
-	"app"
 
 	"github.com/suger-131997/govite"
 )
@@ -23,19 +22,14 @@ func main() {
 		log.Fatal(err)
 	}
 
-	prod, err := govite.NewProd(distFS)
+	hb, err := govite.NewProdHandlerBuilder(distFS, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	ctx := context.Background()
 
-	ctx, err = prod.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	mux := app.NewRouter(ctx, http.FileServerFS(distFS))
+	mux := app.NewRouter(ctx, hb.HandlerBuilder, http.FileServerFS(distFS))
 
 	port := os.Getenv("PORT")
 	if port == "" {

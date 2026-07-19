@@ -10,13 +10,14 @@ import (
 	"strings"
 )
 
-// Prod は本番モードの設定を保持し、Vite ビルド成果物からレンダラーを提供します。
-type Prod struct {
-	manifest Manifest
+type ProdHandlerBuilder struct {
+	*HandlerBuilder
 }
 
-// NewProd は distFS から Vite のビルドマニフェストを読み込み、本番モードの設定を生成します。
-func NewProd(distFS fs.FS) (*Prod, error) {
+func NewProdHandlerBuilder(
+	distFS fs.FS,
+	htmlTemplate, defaultTitle string,
+) (*ProdHandlerBuilder, error) {
 	f, err := distFS.Open(".vite/manifest.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open manifest: %w", err)
@@ -28,18 +29,41 @@ func NewProd(distFS fs.FS) (*Prod, error) {
 		return nil, fmt.Errorf("failed to decode manifest: %w", err)
 	}
 
-	return &Prod{manifest: m}, nil
-}
-
-// WithRenderCreator は本番モードのレンダラーファクトリーを ctx に付与します。
-// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトルです。
-func (p *Prod) WithRenderCreator(ctx context.Context, htmlTemplate, defaultTitle string) (context.Context, error) {
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
 		return nil, err
 	}
 
-	return context.WithValue(ctx, renderCreatorContextKey{}, newProdRendererCreator(tmpl, defaultTitle, p.manifest)), nil
+	return &ProdHandlerBuilder{
+		HandlerBuilder: &HandlerBuilder{
+			rendererCreator: &prodRendererCreator{
+				htmlTemplate: tmpl,
+				defaultTitle: defaultTitle,
+				manifest:     m,
+			},
+		},
+	}, nil
+}
+
+type prodRendererCreator struct {
+	htmlTemplate *template.Template
+	defaultTitle string
+	manifest     Manifest
+}
+
+func (rc *prodRendererCreator) Create(handler pageHandler) (Renderer, error) {
+	chunk := rc.manifest.EntryPoint(handler.EntryPoint())
+	if chunk == nil {
+		return nil, fmt.Errorf("entry point chunk not found: %s", handler.EntryPoint())
+	}
+
+	return &prodRenderer{
+		htmlTemplate:   rc.htmlTemplate,
+		defaultTitle:   rc.defaultTitle,
+		styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, rc.manifest.StyleSheets(chunk.Src)...),
+		modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, rc.manifest.Module(chunk.Src)),
+		preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, rc.manifest.PreloadModules(chunk.Src)...),
+	}, nil
 }
 
 type prodRenderer struct {
@@ -56,23 +80,6 @@ type prodRendererData struct {
 	StyleSheets    template.HTML
 	Modules        template.HTML
 	PreloadModules template.HTML
-}
-
-func newProdRendererCreator(htmlTemplate *template.Template, defaultTitle string, m Manifest) func(ctx context.Context, handler pageHandler) (Renderer, error) {
-	return func(ctx context.Context, handler pageHandler) (Renderer, error) {
-		chunk := m.EntryPoint(handler.EntryPoint())
-		if chunk == nil {
-			return nil, fmt.Errorf("entry point chunk not found: %s", handler.EntryPoint())
-		}
-
-		return &prodRenderer{
-			htmlTemplate:   htmlTemplate,
-			defaultTitle:   defaultTitle,
-			styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, m.StyleSheets(chunk.Src)...),
-			modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, m.Module(chunk.Src)),
-			preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, m.PreloadModules(chunk.Src)...),
-		}, nil
-	}
 }
 
 func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {

@@ -6,9 +6,7 @@ import (
 	"time"
 )
 
-const defaultReloadPath = "/__govite/reload"
-
-func devReloadHandler() http.Handler {
+func DevReloadHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !ok {

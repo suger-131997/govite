@@ -2,7 +2,6 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,29 +32,6 @@ func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator
 		rootTmpl:    template.Must(template.New("root").Parse(entryPointTmpl)),
 		entryPoints: make(map[string]struct{}),
 	}
-}
-
-type entryPointGeneratorContextKey struct{}
-
-// WithEntryPointGenerator は指定した [EntryPointGenerator] を ctx に格納し、
-// 新しいコンテキストを返します。取り出すには [EntryPointGeneratorFromContext] を使用してください。
-func WithEntryPointGenerator(ctx context.Context, generator *EntryPointGenerator) context.Context {
-	return context.WithValue(ctx, entryPointGeneratorContextKey{}, generator)
-}
-
-// EntryPointGeneratorFromContext は [WithEntryPointGenerator] によって ctx に格納された
-// [EntryPointGenerator] を取り出します。
-// ジェネレーターが見つからない場合、または格納された値の型が不正な場合はエラーを返します。
-func EntryPointGeneratorFromContext(ctx context.Context) (*EntryPointGenerator, error) {
-	value := ctx.Value(entryPointGeneratorContextKey{})
-	if value == nil {
-		return nil, errors.New("entry point generator not found in context")
-	}
-	generator, ok := value.(*EntryPointGenerator)
-	if !ok {
-		return nil, errors.New("invalid entry point generator type in context")
-	}
-	return generator, nil
 }
 
 // Generate はジェネレーターの workdir 以下に entryPoint のファイルを書き出します。
@@ -125,29 +101,6 @@ func NewPropsTypeDefGenerator() *PropsTypeDefGenerator {
 	return &PropsTypeDefGenerator{
 		propsTypes: make([]reflect.Type, 0),
 	}
-}
-
-type propsTypeDefGeneratorContextKey struct{}
-
-// WithPropsTypeGenerator は指定した [PropsTypeDefGenerator] を ctx に格納し、
-// 新しいコンテキストを返します。取り出すには [PropsTypeDefGeneratorFromContext] を使用してください。
-func WithPropsTypeGenerator(ctx context.Context, generator *PropsTypeDefGenerator) context.Context {
-	return context.WithValue(ctx, propsTypeDefGeneratorContextKey{}, generator)
-}
-
-// PropsTypeDefGeneratorFromContext は [WithPropsTypeGenerator] によって ctx に格納された
-// [PropsTypeDefGenerator] を取り出します。
-// ジェネレーターが見つからない場合、または格納された値の型が不正な場合はエラーを返します。
-func PropsTypeDefGeneratorFromContext(ctx context.Context) (*PropsTypeDefGenerator, error) {
-	value := ctx.Value(propsTypeDefGeneratorContextKey{})
-	if value == nil {
-		return nil, errors.New("props type generator not found in context")
-	}
-	generator, ok := value.(*PropsTypeDefGenerator)
-	if !ok {
-		return nil, errors.New("invalid props type generator type in context")
-	}
-	return generator, nil
 }
 
 // RegisterPropsType は [PropsTypeDefGenerator.Generate] 呼び出し時に TypeScript の型定義を

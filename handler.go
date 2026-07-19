@@ -31,25 +31,27 @@ func NewPageHandler[T any](args PageHandlerConfig[T]) *PageHandler[T] {
 	}
 }
 
-// Handler はハンドラーの HandleFunc を呼び出してリクエストを処理する [net/http.HandlerFunc] を返します。
-// ctx から [Renderer] を生成できない場合はパニックします。
-// レンダラーは一度だけ生成され、以降のリクエストで再利用されます。
-func (h *PageHandler[T]) Handler(ctx context.Context) http.HandlerFunc {
-	var renderer Renderer
-	if rendererCreator, err := RenderCreatorFromContext(ctx); err != nil {
+// EntryPoint はこのハンドラーに関連付けられた Vite のエントリーポイントパスを返します。
+func (h *PageHandler[T]) EntryPoint() string {
+	return h.entryPoint
+}
+
+// DescribeProps は何も行わないメソッドです。開発モードのレンダラーセットアップ時に
+// リフレクションで props の型 T を取得するためだけに存在します。削除しないでください。
+func (h *PageHandler[T]) DescribeProps(t T) {}
+
+type HandlerBuilder struct {
+	rendererCreator RendererCreator
+}
+
+func (hb *HandlerBuilder) Handle[T any](h *PageHandler[T]) http.HandlerFunc {
+	renderer, err := hb.rendererCreator.Create(h)
+	if err != nil {
 		log.Fatalf(
-			"failed to get renderer creator from context at %s: %v",
+			"failed to create renderer at %s: %v",
 			h.entryPoint,
 			err,
 		)
-	} else {
-		if renderer, err = rendererCreator(ctx, h); err != nil {
-			log.Fatalf(
-				"failed to create renderer at %s: %v",
-				h.entryPoint,
-				err,
-			)
-		}
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -73,12 +75,3 @@ func (h *PageHandler[T]) Handler(ctx context.Context) http.HandlerFunc {
 		})
 	}
 }
-
-// EntryPoint はこのハンドラーに関連付けられた Vite のエントリーポイントパスを返します。
-func (h *PageHandler[T]) EntryPoint() string {
-	return h.entryPoint
-}
-
-// DescribeProps は何も行わないメソッドです。開発モードのレンダラーセットアップ時に
-// リフレクションで props の型 T を取得するためだけに存在します。削除しないでください。
-func (h *PageHandler[T]) DescribeProps(t T) {}
