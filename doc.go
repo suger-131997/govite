@@ -13,7 +13,7 @@
 //
 // # 使い方
 //
-// 開発モードでは [NewDev]、本番モードでは [NewProd] で [HandlerFactory] を作成します。
+// 開発モードでは [Dev]、本番モードでは [Prod] で [HandlerFactory] を作成します。
 // [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Create] で
 // [net/http.HandlerFunc] を取得してください。
 //

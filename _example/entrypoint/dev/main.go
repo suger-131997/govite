@@ -18,21 +18,21 @@ func main() {
 	)
 	flag.Parse()
 
-	dev, err := govite.NewDev(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
+	hf, epg, ptg, err := govite.Dev(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	mux := app.NewRouter(dev.HandlerFactory, http.FileServerFS(os.DirFS("./public")))
+	mux := app.NewRouter(hf, http.FileServerFS(os.DirFS("./public")))
 
 	mux.Handle("/__govite/reload", govite.DevReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
-	if err := dev.EntryPointGenerator().GenerateConfig(); err != nil {
+	if err := epg.GenerateConfig(); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := dev.PropsTypeDefGenerator().Generate(); err != nil {
+	if err := ptg.Generate(); err != nil {
 		log.Fatal(err)
 	}
 

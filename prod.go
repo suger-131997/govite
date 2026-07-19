@@ -10,18 +10,12 @@ import (
 	"strings"
 )
 
-// Prod は本番モードの [HandlerFactory] を保持します。
-// [NewProd] で生成します。
-type Prod struct {
-	*HandlerFactory
-}
-
-// NewProd は distFS から Vite のビルドマニフェストを読み込み、
-// 本番モードの [Prod] を生成します。
-func NewProd(
+// Prod は distFS から Vite のビルドマニフェストを読み込み、
+// 本番モードの [HandlerFactory] を生成します。
+func Prod(
 	distFS fs.FS,
 	htmlTemplate, defaultTitle string,
-) (*Prod, error) {
+) (*HandlerFactory, error) {
 	f, err := distFS.Open(".vite/manifest.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open manifest: %w", err)
@@ -38,13 +32,11 @@ func NewProd(
 		return nil, err
 	}
 
-	return &Prod{
-		HandlerFactory: &HandlerFactory{
-			rendererFactory: &prodRendererFactory{
-				htmlTemplate: tmpl,
-				defaultTitle: defaultTitle,
-				manifest:     m,
-			},
+	return &HandlerFactory{
+		rendererFactory: &prodRendererFactory{
+			htmlTemplate: tmpl,
+			defaultTitle: defaultTitle,
+			manifest:     m,
 		},
 	}, nil
 }

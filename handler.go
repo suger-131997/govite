@@ -42,7 +42,7 @@ func (h *PageHandler[T]) DescribeProps(t T) {}
 
 // HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
 // [net/http.HandlerFunc] を構築します。
-// 開発モードでは [NewDev]、本番モードでは [NewProd] で生成します。
+// 開発モードでは [Dev]、本番モードでは [Prod] で生成します。
 type HandlerFactory struct {
 	rendererFactory RendererFactory
 }

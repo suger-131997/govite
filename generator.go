@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -56,7 +57,7 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 	}
 	defer f.Close()
 
-	err = g.rootTmpl.Execute(f, map[string]interface{}{
+	err = g.rootTmpl.Execute(f, map[string]any{
 		"EntryPoint": entryPoint,
 	})
 	if err != nil {
@@ -96,8 +97,7 @@ type PropsTypeDefGenerator struct {
 	propsTypes []reflect.Type
 }
 
-// NewPropsTypeDefGenerator は空の PropsTypeDefGenerator を生成して返します。
-func NewPropsTypeDefGenerator() *PropsTypeDefGenerator {
+func newPropsTypeDefGenerator() *PropsTypeDefGenerator {
 	return &PropsTypeDefGenerator{
 		propsTypes: make([]reflect.Type, 0),
 	}
@@ -166,8 +166,7 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 				// 匿名構造体
 				var s bytes.Buffer
 				s.WriteString("{\n")
-				for i := range t.NumField() {
-					field := t.Field(i)
+				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
 					}
@@ -187,8 +186,7 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 				generatedTypes[t] = true
 				var s bytes.Buffer
 				s.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
-				for i := range t.NumField() {
-					field := t.Field(i)
+				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
 					}
@@ -215,8 +213,8 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 		processType(rt)
 	}
 
-	for i := len(typeDefinitions) - 1; i >= 0; i-- {
-		buf.WriteString(typeDefinitions[i])
+	for _, typeDefinition := range slices.Backward(typeDefinitions) {
+		buf.WriteString(typeDefinition)
 		buf.WriteString("\n")
 	}
 

@@ -10,27 +10,7 @@ import (
 	"reflect"
 )
 
-// Dev は開発モードの [HandlerFactory] と付随するジェネレーターを保持します。
-// [NewDev] で生成します。
-type Dev struct {
-	*HandlerFactory
-	entryPointGenerator   *EntryPointGenerator
-	propsTypeDefGenerator *PropsTypeDefGenerator
-	workdir               string
-	reloadPath            string
-}
-
-// EntryPointGenerator はエントリーポイントファイルの生成に使用する [EntryPointGenerator] を返します。
-func (d *Dev) EntryPointGenerator() *EntryPointGenerator {
-	return d.entryPointGenerator
-}
-
-// PropsTypeDefGenerator は TypeScript 型定義の生成に使用する [PropsTypeDefGenerator] を返します。
-func (d *Dev) PropsTypeDefGenerator() *PropsTypeDefGenerator {
-	return d.propsTypeDefGenerator
-}
-
-// DevOption は [NewDev] の動作をカスタマイズするオプションです。
+// DevOption は [Dev] の動作をカスタマイズするオプションです。
 type DevOption func(*devConfig)
 
 type devConfig struct {
@@ -64,14 +44,13 @@ func WithReloadPath(path string) DevOption {
 	}
 }
 
-// NewDev は開発モードの [Dev] を生成します。
-// workdir の初期化（削除と再作成）、[EntryPointGenerator] および [PropsTypeDefGenerator] の
-// 作成を行い、HTML テンプレートをパースしてレンダラーを構成します。
-func NewDev(
+// Dev は開発モードの [HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
+// workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
+func Dev(
 	entryPointTmpl string,
 	htmlTemplate, defaultTitle string,
 	opts ...DevOption,
-) (*Dev, error) {
+) (*HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
 	cfg := &devConfig{
 		workdir:    "tmp/govite",
 		viteServer: "http://localhost:5173",
@@ -82,37 +61,33 @@ func NewDev(
 	}
 
 	if err := os.RemoveAll(cfg.workdir); err != nil {
-		return nil, fmt.Errorf("failed to clean workdir: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to clean workdir: %w", err)
 	}
 	if err := os.MkdirAll(cfg.workdir, os.ModePerm); err != nil {
-		return nil, fmt.Errorf("failed to create workdir: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to create workdir: %w", err)
 	}
 
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 
 	epg := newEntryPointGenerator(cfg.workdir, entryPointTmpl)
-	ptg := NewPropsTypeDefGenerator()
+	ptg := newPropsTypeDefGenerator()
 
-	return &Dev{
-		HandlerFactory: &HandlerFactory{
-			rendererFactory: &devRendererFactory{
-				entryPointGenerator:   epg,
-				propsTypeDefGenerator: ptg,
-				htmlTemplate:          tmpl,
-				defaultTitle:          defaultTitle,
-				viteServer:            cfg.viteServer,
-				workdir:               cfg.workdir,
-				reloadPath:            cfg.reloadPath,
-			},
+	hf := &HandlerFactory{
+		rendererFactory: &devRendererFactory{
+			entryPointGenerator:   epg,
+			propsTypeDefGenerator: ptg,
+			htmlTemplate:          tmpl,
+			defaultTitle:          defaultTitle,
+			viteServer:            cfg.viteServer,
+			workdir:               cfg.workdir,
+			reloadPath:            cfg.reloadPath,
 		},
-		entryPointGenerator:   epg,
-		propsTypeDefGenerator: ptg,
-		workdir:               cfg.workdir,
-		reloadPath:            cfg.reloadPath,
-	}, nil
+	}
+
+	return hf, epg, ptg, nil
 }
 
 type devRendererFactory struct {
