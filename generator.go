@@ -17,7 +17,7 @@ import (
 )
 
 // EntryPointGenerator はテンプレートから Vite のエントリーポイントソースファイルを生成します。
-// 同一のエントリーポイントは workdir 以下に一度だけ書き込まれ、重複が防がれます。
+// 同一のエントリーポイントは _workdir 以下に一度だけ書き込まれ、重複が防がれます。
 // すべてのエントリーポイントを生成したあとに [EntryPointGenerator.GenerateConfig] を呼び出すと、
 // vite.config.ts が読み込む entries.gen.json が書き出されます。
 type EntryPointGenerator struct {
@@ -35,7 +35,7 @@ func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator
 	}
 }
 
-// Generate はジェネレーターの workdir 以下に entryPoint のファイルを書き出します。
+// Generate はジェネレーターの _workdir 以下に entryPoint のファイルを書き出します。
 // 同じエントリーポイントがすでに生成済みの場合、またはファイルシステム操作が失敗した場合はエラーを返します。
 func (g *EntryPointGenerator) Generate(entryPoint string) error {
 	if _, ok := g.entryPoints[entryPoint]; ok {

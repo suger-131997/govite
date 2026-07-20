@@ -7,22 +7,27 @@ import (
 	"fmt"
 	"html/template"
 	"os"
+	"path/filepath"
 )
 
 // DevOption は [Dev] の動作をカスタマイズするオプションです。
 type DevOption func(*devConfig)
 
 type devConfig struct {
-	workdir    string
+	_workdir   string
 	viteServer string
 	reloadPath string
 }
 
+func (c *devConfig) workdir() string {
+	return filepath.Join(c._workdir, "govite")
+}
+
 // WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
-// デフォルトは "tmp/govite" です。
+// デフォルトは "tmp" です。
 func WithWorkdir(dir string) DevOption {
 	return func(c *devConfig) {
-		c.workdir = dir
+		c._workdir = dir
 	}
 }
 
@@ -44,14 +49,14 @@ func WithReloadPath(path string) DevOption {
 }
 
 // Dev は開発モードの [HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
-// workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
+// _workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
 func Dev(
 	entryPointTmpl string,
 	htmlTemplate, defaultTitle string,
 	opts ...DevOption,
 ) (*HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
 	cfg := &devConfig{
-		workdir:    "tmp/govite",
+		_workdir:   "tmp",
 		viteServer: "http://localhost:5173",
 		reloadPath: "/__govite/reload",
 	}
@@ -59,11 +64,8 @@ func Dev(
 		opt(cfg)
 	}
 
-	if err := os.RemoveAll(cfg.workdir); err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to clean workdir: %w", err)
-	}
-	if err := os.MkdirAll(cfg.workdir, os.ModePerm); err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to create workdir: %w", err)
+	if err := os.MkdirAll(cfg.workdir(), 0644); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to create _workdir: %w", err)
 	}
 
 	tmpl, err := template.New("index").Parse(htmlTemplate)
@@ -71,7 +73,7 @@ func Dev(
 		return nil, nil, nil, err
 	}
 
-	entryPointGen := newEntryPointGenerator(cfg.workdir, entryPointTmpl)
+	entryPointGen := newEntryPointGenerator(cfg.workdir(), entryPointTmpl)
 	propsTypeDefGen := newPropsTypeDefGenerator()
 
 	hf := &HandlerFactory{
@@ -81,7 +83,7 @@ func Dev(
 			htmlTemplate:          tmpl,
 			defaultTitle:          defaultTitle,
 			viteServer:            cfg.viteServer,
-			workdir:               cfg.workdir,
+			workdir:               cfg.workdir(),
 			reloadPath:            cfg.reloadPath,
 		},
 	}
