@@ -79,12 +79,15 @@ type prodRendererData struct {
 }
 
 func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
-	if len(urls) == 0 || urls[0] == "" {
+	if len(urls) == 0 {
 		return ""
 	}
 
 	sb := strings.Builder{}
 	for _, url := range urls {
+		if url == "" {
+			continue
+		}
 		sb.WriteString(tagPrefix)
 		sb.WriteString(url)
 		sb.WriteString(tagSuffix)
