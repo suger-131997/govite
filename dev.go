@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html/template"
 	"os"
-	"reflect"
 )
 
 // DevOption は [Dev] の動作をカスタマイズするオプションです。
@@ -108,13 +107,7 @@ func (rf *devRendererFactory) Create(handler pageHandler) (Renderer, error) {
 		return nil, err
 	}
 
-	handlerType := reflect.TypeOf(handler)
-	method, ok := handlerType.MethodByName("DescribeProps")
-	if !ok {
-		return nil, fmt.Errorf("page handler %T does not implement DescribeProps method", handler)
-	}
-
-	rf.propsTypeDefGenerator.RegisterPropsType(method.Type.In(1))
+	rf.propsTypeDefGenerator.RegisterPropsType(handler.PropsType())
 
 	return &devRenderer{
 		entryPoint:   handler.EntryPoint(),

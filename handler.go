@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 )
 
 // PageHandler は props の型 T をパラメーターとするジェネリックな HTTP ページハンドラーです。
@@ -36,9 +37,10 @@ func (h *PageHandler[T]) EntryPoint() string {
 	return h.entryPoint
 }
 
-// DescribeProps は何も行わないメソッドです。開発モードのレンダラーセットアップ時に
-// リフレクションで props の型 T を取得するためだけに存在します。削除しないでください。
-func (h *PageHandler[T]) DescribeProps(t T) {}
+// PropsType は props の型 T に対応する [reflect.Type] を返します。
+func (h *PageHandler[T]) PropsType() reflect.Type {
+	return reflect.TypeFor[T]()
+}
 
 // HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
 // [net/http.HandlerFunc] を構築します。
