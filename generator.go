@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -46,7 +45,7 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 
 	outputPath := filepath.Join(g.workdir, entryPoint)
 
-	err := os.MkdirAll(path.Dir(outputPath), os.ModePerm)
+	err := os.MkdirAll(filepath.Dir(outputPath), os.ModePerm)
 	if err != nil {
 		return err
 	}
