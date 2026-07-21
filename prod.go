@@ -21,7 +21,7 @@ func Prod(
 	}
 	defer f.Close()
 
-	var m Manifest
+	var m manifest
 	if err := json.NewDecoder(f).Decode(&m); err != nil {
 		return nil, fmt.Errorf("failed to decode manifest: %w", err)
 	}
@@ -43,7 +43,7 @@ func Prod(
 type prodRendererFactory struct {
 	htmlTemplate *template.Template
 	defaultTitle string
-	manifest     Manifest
+	manifest     manifest
 }
 
 func (rf *prodRendererFactory) Create(handler pageHandler) (Renderer, error) {
