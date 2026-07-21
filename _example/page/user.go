@@ -27,6 +27,12 @@ func NewUserHandler() *govite.PageHandler[UserDetailProps] {
 
 			for _, u := range dummyUsers {
 				if u.ID == id {
+					if u.Status == "Deleted" {
+						if err := render(http.StatusFound, UserDetailProps{}, govite.WithRedirect("/users")); err != nil {
+							log.Printf("render error: %v", err)
+						}
+						return
+					}
 					if err := render(http.StatusOK, UserDetailProps{User: u, Found: true}); err != nil {
 						log.Printf("render error: %v", err)
 					}

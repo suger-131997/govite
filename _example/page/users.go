@@ -87,7 +87,7 @@ var dummyUsers = func() []User {
 		"Tara Collins", "Ulrich Stewart", "Violet Sanchez", "Wayne Morris", "Xena Rogers",
 	}
 	roles := []string{"Admin", "Editor", "Viewer", "Developer", "Manager"}
-	statuses := []string{"Active", "Inactive", "Pending"}
+	statuses := []string{"Active", "Inactive", "Pending", "Deleted"}
 
 	users := make([]User, len(names))
 	base := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)

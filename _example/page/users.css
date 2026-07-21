@@ -110,6 +110,11 @@
   color: #92400e;
 }
 
+.status-deleted {
+  background: var(--code-bg);
+  color: var(--text);
+}
+
 /* Pagination */
 
 .pagination {
