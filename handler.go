@@ -12,7 +12,7 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, render func(ctx context.Context, props T))
+	handleFunc func(r *http.Request, render func(ctx context.Context, props T) error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
@@ -21,7 +21,9 @@ type PageHandlerConfig[T any] struct {
 	EntryPoint string
 	// HandleFunc はページのアプリケーションロジックです。HTTP リクエストとレンダーコールバックを受け取り、
 	// コンテキストと props を渡してレンダーコールバックを呼び出すと HTML 生成とレスポンス書き込みが行われます。
-	HandleFunc func(r *http.Request, render func(ctx context.Context, props T))
+	// レンダーコールバックはレンダリングに失敗した場合にエラーを返します。
+	// エラー時のレスポンスはライブラリが書き込むため、呼び出し側ではログ記録等に利用してください。
+	HandleFunc func(r *http.Request, render func(ctx context.Context, props T) error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -58,11 +60,11 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		h.handleFunc(r, func(ctx context.Context, props T) {
+		h.handleFunc(r, func(ctx context.Context, props T) error {
 			b, err := renderer.Render(ctx, props)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return err
 			}
 
 			w.Header().Set("Content-Type", "text/html")
@@ -71,8 +73,8 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 				w.WriteHeader(statusCode)
 			}
 
-			// Write の失敗は主にクライアント切断が原因であり、対処不要のため無視する。
 			_, _ = w.Write(b)
+			return nil
 		})
 	}
 }

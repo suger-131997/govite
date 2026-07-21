@@ -2,6 +2,7 @@ package page
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -16,23 +17,29 @@ type UserDetailProps struct {
 func NewUserHandler() *govite.PageHandler[UserDetailProps] {
 	return govite.NewPageHandler[UserDetailProps](govite.PageHandlerConfig[UserDetailProps]{
 		EntryPoint: "page/user.tsx",
-		HandleFunc: func(r *http.Request, render func(ctx context.Context, props UserDetailProps)) {
+		HandleFunc: func(r *http.Request, render func(ctx context.Context, props UserDetailProps) error) {
 			ctx := r.Context()
 
 			id, err := strconv.Atoi(r.PathValue("id"))
 			if err != nil {
-				render(govite.WithStatusCode(ctx, http.StatusNotFound), UserDetailProps{Found: false})
+				if err := render(govite.WithStatusCode(ctx, http.StatusNotFound), UserDetailProps{Found: false}); err != nil {
+					log.Printf("render error: %v", err)
+				}
 				return
 			}
 
 			for _, u := range dummyUsers {
 				if u.ID == id {
-					render(ctx, UserDetailProps{User: u, Found: true})
+					if err := render(ctx, UserDetailProps{User: u, Found: true}); err != nil {
+						log.Printf("render error: %v", err)
+					}
 					return
 				}
 			}
 
-			render(govite.WithStatusCode(ctx, http.StatusNotFound), UserDetailProps{Found: false})
+			if err := render(govite.WithStatusCode(ctx, http.StatusNotFound), UserDetailProps{Found: false}); err != nil {
+				log.Printf("render error: %v", err)
+			}
 		},
 	})
 }
