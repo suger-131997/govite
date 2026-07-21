@@ -2,7 +2,6 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -95,15 +94,15 @@ func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
 	return template.HTML(sb.String())
 }
 
-func (r *prodRenderer) Render(ctx context.Context, props any) ([]byte, error) {
+func (r *prodRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
-	title, ok := TitleFromContext(ctx)
-	if !ok {
-		title = r.defaultTitle
+	title := r.defaultTitle
+	if v, ok := cfg.title.Get(); ok {
+		title = v
 	}
 
 	data := prodRendererData{

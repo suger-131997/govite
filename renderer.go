@@ -1,7 +1,6 @@
 package govite
 
 import (
-	"context"
 	"reflect"
 )
 
@@ -12,7 +11,7 @@ type RendererFactory interface {
 
 // Renderer は指定した props でページをレンダリングし、HTML バイト列を返します。
 type Renderer interface {
-	Render(ctx context.Context, props any) ([]byte, error)
+	Render(props any, cfg *renderConfig) ([]byte, error)
 }
 
 // pageHandler は [RendererFactory.Create] に渡されるハンドラーが満たすべきインターフェースです。

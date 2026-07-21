@@ -1,7 +1,6 @@
 package govite
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -12,7 +11,7 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, render func(ctx context.Context, props T) error)
+	handleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
@@ -20,10 +19,11 @@ type PageHandlerConfig[T any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
 	// HandleFunc はページのアプリケーションロジックです。HTTP リクエストとレンダーコールバックを受け取り、
-	// コンテキストと props を渡してレンダーコールバックを呼び出すと HTML 生成とレスポンス書き込みが行われます。
+	// ステータスコード、props、オプションを渡してレンダーコールバックを呼び出すと
+	// HTML 生成とレスポンス書き込みが行われます。
 	// レンダーコールバックはレンダリングに失敗した場合にエラーを返します。
 	// エラー時のレスポンスはライブラリが書き込むため、呼び出し側ではログ記録等に利用してください。
-	HandleFunc func(r *http.Request, render func(ctx context.Context, props T) error)
+	HandleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -60,18 +60,17 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		h.handleFunc(r, func(ctx context.Context, props T) error {
-			b, err := renderer.Render(ctx, props)
+		h.handleFunc(r, func(statusCode int, props T, opts ...RenderOption) error {
+			cfg := newRenderConfig(opts)
+
+			b, err := renderer.Render(props, cfg)
 			if err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return err
 			}
 
 			w.Header().Set("Content-Type", "text/html")
-
-			if statusCode, ok := StatusCodeFromContext(ctx); ok {
-				w.WriteHeader(statusCode)
-			}
+			w.WriteHeader(statusCode)
 
 			_, _ = w.Write(b)
 			return nil

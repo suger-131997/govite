@@ -2,7 +2,6 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -140,15 +139,15 @@ type devRendererData struct {
 	ReloadScript template.HTML
 }
 
-func (r *devRenderer) Render(ctx context.Context, props any) ([]byte, error) {
+func (r *devRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
-	title, ok := TitleFromContext(ctx)
-	if !ok {
-		title = r.defaultTitle
+	title := r.defaultTitle
+	if v, ok := cfg.title.Get(); ok {
+		title = v
 	}
 
 	data := devRendererData{

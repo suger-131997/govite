@@ -17,6 +17,6 @@
 // [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Handler] で
 // [net/http.HandlerFunc] を取得してください。
 //
-// HTTP ステータスコードやページタイトルなどのページ固有の値は、
-// [WithStatusCode] や [WithTitle] を使ってコンテキスト経由で渡せます。
+// HTTP ステータスコードはレンダーコールバックの引数として直接渡します。
+// ページタイトルなどのオプションは [WithTitle] などの [RenderOption] で設定します。
 package govite
