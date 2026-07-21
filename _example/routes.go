@@ -10,13 +10,13 @@ import (
 	"github.com/suger-131997/govite"
 )
 
-func NewRouter(f *govite.HandlerFactory, fsHandler http.Handler) (*http.ServeMux, error) {
+func NewRouter(hf *govite.HandlerFactory, fsHandler http.Handler) (*http.ServeMux, error) {
 	mux := http.NewServeMux()
 
 	if err := govite.Try(func() {
 		mux.HandleFunc("/", func() func(writer http.ResponseWriter, request *http.Request) {
-			indexHandler := f.Handler(page.NewIndexHandler())
-			notFoundHandler := f.Handler(page.NewNotFoundHandler())
+			indexHandler := hf.Handler(page.NewIndexHandler())
+			notFoundHandler := hf.Handler(page.NewNotFoundHandler())
 			return func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 					indexHandler(w, r)
@@ -32,11 +32,11 @@ func NewRouter(f *govite.HandlerFactory, fsHandler http.Handler) (*http.ServeMux
 			}
 		}())
 
-		mux.HandleFunc("/users", f.Handler(page.NewUsersHandler()))
-		mux.HandleFunc("/users/{id}", f.Handler(page.NewUserHandler()))
-		mux.HandleFunc("/about", f.Handler(page.NewAboutHandler()))
-		mux.HandleFunc("/about/nested", f.Handler(about.NewIndexHandler()))
-		mux.HandleFunc("/about/nested/nested", f.Handler(nested.NewIndexHandler()))
+		mux.HandleFunc("/users", hf.Handler(page.NewUsersHandler()))
+		mux.HandleFunc("/users/{id}", hf.Handler(page.NewUserHandler()))
+		mux.HandleFunc("/about", hf.Handler(page.NewAboutHandler()))
+		mux.HandleFunc("/about/nested", hf.Handler(about.NewIndexHandler()))
+		mux.HandleFunc("/about/nested/nested", hf.Handler(nested.NewIndexHandler()))
 	}); err != nil {
 		return nil, err
 	}
