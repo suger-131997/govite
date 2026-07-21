@@ -61,9 +61,15 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.handleFunc(r, func(statusCode int, props T, opts ...RenderOption) error {
-			cfg := newRenderConfig(opts)
+			cfg := newCallConfig(opts)
 
-			b, err := renderer.Render(props, cfg)
+			if location, ok := cfg.response.redirect.Get(); ok {
+				w.Header().Set("Location", location)
+				w.WriteHeader(statusCode)
+				return nil
+			}
+
+			b, err := renderer.Render(props, &cfg.render)
 			if err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return err
