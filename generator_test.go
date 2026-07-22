@@ -1,0 +1,201 @@
+package govite
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+)
+
+type SimpleProps struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+type AllPrimitiveProps struct {
+	S   string  `json:"s"`
+	I   int     `json:"i"`
+	I8  int8    `json:"i8"`
+	I16 int16   `json:"i16"`
+	I32 int32   `json:"i32"`
+	I64 int64   `json:"i64"`
+	U   uint    `json:"u"`
+	U8  uint8   `json:"u8"`
+	U16 uint16  `json:"u16"`
+	U32 uint32  `json:"u32"`
+	U64 uint64  `json:"u64"`
+	F32 float32 `json:"f32"`
+	F64 float64 `json:"f64"`
+	B   bool    `json:"b"`
+}
+
+type SliceProps struct {
+	Tags   []string `json:"tags"`
+	Scores []int    `json:"scores"`
+}
+
+type MapProps struct {
+	Meta map[string]int `json:"meta"`
+}
+
+type NestedChild struct {
+	Value string `json:"value"`
+}
+
+type NestedProps struct {
+	Child NestedChild `json:"child"`
+}
+
+type AnonStructProps struct {
+	Info struct {
+		X int `json:"x"`
+		y int
+	} `json:"info"`
+}
+
+type WithTimeProps struct {
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type WithInterfaceProps struct {
+	Data any `json:"data"`
+}
+
+type WithUnexportedProps struct {
+	Public  string `json:"public"`
+	private string //nolint:unused
+}
+
+type NoTagProps struct {
+	Name  string
+	Value int
+}
+
+type PartialTagProps struct {
+	Name  string `json:"name"`
+	Value int
+}
+
+type NestedSliceProps struct {
+	Items []NestedChild `json:"items"`
+}
+
+type MapOfStructProps struct {
+	Users map[string]NestedChild `json:"users"`
+}
+
+type ArrayProps struct {
+	Fixed [3]int `json:"fixed"`
+}
+
+func TestGeneratePropsTypeDef(t *testing.T) {
+	tests := []struct {
+		name     string
+		types    []reflect.Type
+		wantFile string
+	}{
+		{
+			"simple struct",
+			[]reflect.Type{reflect.TypeFor[SimpleProps]()},
+			"01_simple_struct.d.ts",
+		},
+		{
+			"all primitives",
+			[]reflect.Type{reflect.TypeFor[AllPrimitiveProps]()},
+			"02_all_primitives.d.ts",
+		},
+		{
+			"slice fields",
+			[]reflect.Type{reflect.TypeFor[SliceProps]()},
+			"03_slice_fields.d.ts",
+		},
+		{
+			"array field",
+			[]reflect.Type{reflect.TypeFor[ArrayProps]()},
+			"04_array_field.d.ts",
+		},
+		{
+			"map field",
+			[]reflect.Type{reflect.TypeFor[MapProps]()},
+			"05_map_field.d.ts",
+		},
+		{
+			"nested struct",
+			[]reflect.Type{reflect.TypeFor[NestedProps]()},
+			"06_nested_struct.d.ts",
+		},
+		{
+			"anonymous struct field",
+			[]reflect.Type{reflect.TypeFor[AnonStructProps]()},
+			"07_anonymous_struct_field.d.ts",
+		},
+		{
+			"time.Time maps to string",
+			[]reflect.Type{reflect.TypeFor[WithTimeProps]()},
+			"08_time_maps_to_string.d.ts",
+		},
+		{
+			"interface maps to any",
+			[]reflect.Type{reflect.TypeFor[WithInterfaceProps]()},
+			"09_interface_maps_to_any.d.ts",
+		},
+		{
+			"unexported fields are skipped",
+			[]reflect.Type{reflect.TypeFor[WithUnexportedProps]()},
+			"10_unexported_fields_skipped.d.ts",
+		},
+		{
+			"no json tags uses field name",
+			[]reflect.Type{reflect.TypeFor[NoTagProps]()},
+			"11_no_json_tags.d.ts",
+		},
+		{
+			"partial json tags",
+			[]reflect.Type{reflect.TypeFor[PartialTagProps]()},
+			"12_partial_json_tags.d.ts",
+		},
+		{
+			"slice of structs",
+			[]reflect.Type{reflect.TypeFor[NestedSliceProps]()},
+			"13_slice_of_structs.d.ts",
+		},
+		{
+			"map of structs",
+			[]reflect.Type{reflect.TypeFor[MapOfStructProps]()},
+			"14_map_of_structs.d.ts",
+		},
+		{
+			"multiple types",
+			[]reflect.Type{
+				reflect.TypeFor[SimpleProps](),
+				reflect.TypeFor[SliceProps](),
+			},
+			"15_multiple_types.d.ts",
+		},
+		{
+			"shared nested type is emitted once",
+			[]reflect.Type{
+				reflect.TypeFor[NestedProps](),
+				reflect.TypeFor[NestedSliceProps](),
+			},
+			"16_shared_nested_type.d.ts",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want, err := os.ReadFile(filepath.Join("testdata", "generate_props_type_def", tt.wantFile))
+			if err != nil {
+				t.Fatalf("failed to read want file: %v", err)
+			}
+
+			got := generatePropsTypeDef(tt.types)
+			if diff := cmp.Diff(string(want), string(got)); diff != "" {
+				t.Fatalf("(-want +got)\n%s", diff)
+			}
+		})
+	}
+}
