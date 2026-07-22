@@ -1,7 +1,7 @@
 package page
 
 import (
-	"context"
+	"log"
 	"math"
 	"net/http"
 	"strconv"
@@ -30,9 +30,7 @@ type UsersProps struct {
 func NewUsersHandler() *govite.PageHandler[UsersProps] {
 	return govite.NewPageHandler[UsersProps](govite.PageHandlerConfig[UsersProps]{
 		EntryPoint: "page/users.tsx",
-		HandleFunc: func(r *http.Request, render func(ctx context.Context, props UsersProps)) {
-			ctx := r.Context()
-			ctx = govite.WithTitle(ctx, "Go + Vite Demo: Users")
+		HandleFunc: func(r *http.Request, render func(statusCode int, props UsersProps, opts ...govite.RenderOption) error) {
 
 			const defaultPageSize = 10
 
@@ -62,13 +60,15 @@ func NewUsersHandler() *govite.PageHandler[UsersProps] {
 				end = total
 			}
 
-			render(ctx, UsersProps{
+			if err := render(http.StatusOK, UsersProps{
 				Users:       dummyUsers[start:end],
 				CurrentPage: page,
 				TotalPages:  totalPages,
 				TotalUsers:  total,
 				PageSize:    pageSize,
-			})
+			}, govite.WithTitle("Go + Vite Demo: Users")); err != nil {
+				log.Printf("render error: %v", err)
+			}
 		},
 	})
 }
@@ -87,7 +87,7 @@ var dummyUsers = func() []User {
 		"Tara Collins", "Ulrich Stewart", "Violet Sanchez", "Wayne Morris", "Xena Rogers",
 	}
 	roles := []string{"Admin", "Editor", "Viewer", "Developer", "Manager"}
-	statuses := []string{"Active", "Inactive", "Pending"}
+	statuses := []string{"Active", "Inactive", "Pending", "Deleted"}
 
 	users := make([]User, len(names))
 	base := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)

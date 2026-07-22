@@ -2,97 +2,122 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
-	"net/http"
 	"os"
-	"reflect"
+	"path/filepath"
 )
 
-// Dev は開発モードの共通設定を保持し、エントリーポイント生成・レンダラー・ライブリロードを提供します。
-type Dev struct {
-	workdir    string
+// DevOption は [Dev] の動作をカスタマイズするオプションです。
+type DevOption func(*devConfig)
+
+type devConfig struct {
+	_workdir   string
 	viteServer string
 	reloadPath string
 }
 
-// DevOption は [NewDev] の動作をカスタマイズするオプションです。
-type DevOption func(*Dev)
+func (c *devConfig) workdir() string {
+	return filepath.Join(c._workdir, "govite")
+}
 
 // WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
-// デフォルトは "tmp/govite" です。
+// デフォルトは "tmp" です。
 func WithWorkdir(dir string) DevOption {
-	return func(d *Dev) {
-		d.workdir = dir
+	return func(c *devConfig) {
+		c._workdir = dir
 	}
 }
 
 // WithViteServer は Vite 開発サーバーの URL を変更します。
 // デフォルトは "http://localhost:5173" です。
 func WithViteServer(url string) DevOption {
-	return func(d *Dev) {
-		d.viteServer = url
+	return func(c *devConfig) {
+		c.viteServer = url
 	}
 }
 
 // WithReloadPath はライブリロード用 SSE エンドポイントのパスを変更します。
 // デフォルトは "/__govite/reload" です。
-// [Dev.ReloadHandler] をマウントするパスと一致させてください。
+// [DevReloadHandler] をマウントするパスと一致させてください。
 func WithReloadPath(path string) DevOption {
-	return func(d *Dev) {
-		d.reloadPath = path
+	return func(c *devConfig) {
+		c.reloadPath = path
 	}
 }
 
-// NewDev は開発モードの設定を生成します。
-// workdir の初期化（削除と再作成）を行います。
-func NewDev(opts ...DevOption) (*Dev, error) {
-	d := &Dev{
-		workdir:    "tmp/govite",
+// Dev は開発モードの [HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
+// _workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
+func Dev(
+	entryPointTmpl string,
+	htmlTemplate, defaultTitle string,
+	opts ...DevOption,
+) (*HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
+	cfg := &devConfig{
+		_workdir:   "tmp",
 		viteServer: "http://localhost:5173",
-		reloadPath: defaultReloadPath,
+		reloadPath: "/__govite/reload",
 	}
 	for _, opt := range opts {
-		opt(d)
+		opt(cfg)
 	}
 
-	if err := os.RemoveAll(d.workdir); err != nil {
-		return nil, fmt.Errorf("failed to clean workdir: %w", err)
-	}
-	if err := os.MkdirAll(d.workdir, os.ModePerm); err != nil {
-		return nil, fmt.Errorf("failed to create workdir: %w", err)
+	if err := os.MkdirAll(cfg.workdir(), 0644); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to create _workdir: %w", err)
 	}
 
-	return d, nil
-}
-
-// Workdir はエントリーポイントファイルの出力先ディレクトリを返します。
-func (d *Dev) Workdir() string {
-	return d.workdir
-}
-
-// NewEntryPointGenerator は Dev の workdir を使用して新しい [EntryPointGenerator] を生成します。
-func (d *Dev) NewEntryPointGenerator(entryPointTmpl string) *EntryPointGenerator {
-	return newEntryPointGenerator(d.workdir, entryPointTmpl)
-}
-
-// WithRenderCreator は開発モードのレンダラーファクトリーを ctx に付与します。
-// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトルです。
-func (d *Dev) WithRenderCreator(ctx context.Context, htmlTemplate, defaultTitle string) (context.Context, error) {
 	tmpl, err := template.New("index").Parse(htmlTemplate)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	entryPointGen := newEntryPointGenerator(cfg.workdir(), entryPointTmpl)
+	propsTypeDefGen := newPropsTypeDefGenerator()
+
+	hf := &HandlerFactory{
+		rendererFactory: &devRendererFactory{
+			entryPointGenerator:   entryPointGen,
+			propsTypeDefGenerator: propsTypeDefGen,
+			htmlTemplate:          tmpl,
+			defaultTitle:          defaultTitle,
+			viteServer:            cfg.viteServer,
+			workdir:               cfg.workdir(),
+			reloadPath:            cfg.reloadPath,
+		},
+	}
+
+	return hf, entryPointGen, propsTypeDefGen, nil
+}
+
+type devRendererFactory struct {
+	entryPointGenerator   *EntryPointGenerator
+	propsTypeDefGenerator *PropsTypeDefGenerator
+
+	htmlTemplate *template.Template
+	defaultTitle string
+
+	viteServer string
+	workdir    string
+	reloadPath string
+}
+
+func (rf *devRendererFactory) Create(handler pageHandler) (Renderer, error) {
+	err := rf.entryPointGenerator.Generate(handler.EntryPoint())
 	if err != nil {
 		return nil, err
 	}
 
-	return context.WithValue(ctx, renderCreatorContextKey{}, newDevRendererCreator(tmpl, defaultTitle, d.viteServer, d.workdir, d.reloadPath)), nil
-}
+	rf.propsTypeDefGenerator.RegisterPropsType(handler.PropsType())
 
-// ReloadHandler は開発モード用のライブリロード SSE エンドポイントを返します。
-// Go サーバーが再起動するとブラウザ側の接続が切断され、自動的にリロードされます。
-func (d *Dev) ReloadHandler() http.Handler {
-	return devReloadHandler()
+	return &devRenderer{
+		entryPoint:   handler.EntryPoint(),
+		htmlTemplate: rf.htmlTemplate,
+		defaultTitle: rf.defaultTitle,
+		viteServer:   rf.viteServer,
+		workdir:      rf.workdir,
+		reloadScript: buildReloadScript(rf.reloadPath),
+	}, nil
 }
 
 type devRenderer struct {
@@ -114,51 +139,15 @@ type devRendererData struct {
 	ReloadScript template.HTML
 }
 
-func newDevRendererCreator(htmlTemplate *template.Template, defaultTitle, viteServer, workdir, reloadPath string) func(ctx context.Context, handler pageHandler) (Renderer, error) {
-	return func(ctx context.Context, handler pageHandler) (Renderer, error) {
-		entryPointGenerator, err := EntryPointGeneratorFromContext(ctx)
-		if err != nil {
-			return nil, err
-		}
-
-		err = entryPointGenerator.Generate(handler.EntryPoint())
-		if err != nil {
-			return nil, err
-		}
-
-		propsTypeGenerator, err := PropsTypeDefGeneratorFromContext(ctx)
-		if err != nil {
-			return nil, err
-		}
-
-		pt := reflect.TypeOf(handler)
-		m, ok := pt.MethodByName("DescribeProps")
-		if !ok {
-			return nil, fmt.Errorf("page handler %T does not implement DescribeProps method", handler)
-		}
-
-		propsTypeGenerator.RegisterPropsType(m.Type.In(1))
-
-		return &devRenderer{
-			entryPoint:   handler.EntryPoint(),
-			htmlTemplate: htmlTemplate,
-			defaultTitle: defaultTitle,
-			viteServer:   viteServer,
-			workdir:      workdir,
-			reloadScript: buildReloadScript(reloadPath),
-		}, nil
-	}
-}
-
-func (r *devRenderer) Render(ctx context.Context, props any) ([]byte, error) {
+func (r *devRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
-	title, ok := TitleFromContext(ctx)
-	if !ok {
-		title = r.defaultTitle
+	title := r.defaultTitle
+	if v, ok := cfg.title.Get(); ok {
+		title = v
 	}
 
 	data := devRendererData{

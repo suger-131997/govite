@@ -2,7 +2,6 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -10,36 +9,56 @@ import (
 	"strings"
 )
 
-// Prod は本番モードの設定を保持し、Vite ビルド成果物からレンダラーを提供します。
-type Prod struct {
-	manifest Manifest
-}
-
-// NewProd は distFS から Vite のビルドマニフェストを読み込み、本番モードの設定を生成します。
-func NewProd(distFS fs.FS) (*Prod, error) {
+// Prod は distFS から Vite のビルドマニフェストを読み込み、
+// 本番モードの [HandlerFactory] を生成します。
+func Prod(
+	distFS fs.FS,
+	htmlTemplate, defaultTitle string,
+) (*HandlerFactory, error) {
 	f, err := distFS.Open(".vite/manifest.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open manifest: %w", err)
 	}
 	defer f.Close()
 
-	var m Manifest
+	var m manifest
 	if err := json.NewDecoder(f).Decode(&m); err != nil {
 		return nil, fmt.Errorf("failed to decode manifest: %w", err)
 	}
 
-	return &Prod{manifest: m}, nil
-}
-
-// WithRenderCreator は本番モードのレンダラーファクトリーを ctx に付与します。
-// htmlTemplate はページの骨格となる Go HTML テンプレート、defaultTitle はデフォルトのページタイトルです。
-func (p *Prod) WithRenderCreator(ctx context.Context, htmlTemplate, defaultTitle string) (context.Context, error) {
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
 		return nil, err
 	}
 
-	return context.WithValue(ctx, renderCreatorContextKey{}, newProdRendererCreator(tmpl, defaultTitle, p.manifest)), nil
+	return &HandlerFactory{
+		rendererFactory: &prodRendererFactory{
+			htmlTemplate: tmpl,
+			defaultTitle: defaultTitle,
+			manifest:     m,
+		},
+	}, nil
+}
+
+type prodRendererFactory struct {
+	htmlTemplate *template.Template
+	defaultTitle string
+	manifest     manifest
+}
+
+func (rf *prodRendererFactory) Create(handler pageHandler) (Renderer, error) {
+	chunk := rf.manifest.EntryPoint(handler.EntryPoint())
+	if chunk == nil {
+		return nil, fmt.Errorf("entry point chunk not found: %s", handler.EntryPoint())
+	}
+
+	return &prodRenderer{
+		htmlTemplate:   rf.htmlTemplate,
+		defaultTitle:   rf.defaultTitle,
+		styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, rf.manifest.StyleSheets(chunk.Src)...),
+		modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, rf.manifest.Module(chunk.Src)),
+		preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, rf.manifest.PreloadModules(chunk.Src)...),
+	}, nil
 }
 
 type prodRenderer struct {
@@ -58,30 +77,16 @@ type prodRendererData struct {
 	PreloadModules template.HTML
 }
 
-func newProdRendererCreator(htmlTemplate *template.Template, defaultTitle string, m Manifest) func(ctx context.Context, handler pageHandler) (Renderer, error) {
-	return func(ctx context.Context, handler pageHandler) (Renderer, error) {
-		chunk := m.EntryPoint(handler.EntryPoint())
-		if chunk == nil {
-			return nil, fmt.Errorf("entry point chunk not found: %s", handler.EntryPoint())
-		}
-
-		return &prodRenderer{
-			htmlTemplate:   htmlTemplate,
-			defaultTitle:   defaultTitle,
-			styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, m.StyleSheets(chunk.Src)...),
-			modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, m.Module(chunk.Src)),
-			preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, m.PreloadModules(chunk.Src)...),
-		}, nil
-	}
-}
-
 func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
-	if len(urls) == 0 || urls[0] == "" {
+	if len(urls) == 0 {
 		return ""
 	}
 
 	sb := strings.Builder{}
 	for _, url := range urls {
+		if url == "" {
+			continue
+		}
 		sb.WriteString(tagPrefix)
 		sb.WriteString(url)
 		sb.WriteString(tagSuffix)
@@ -89,15 +94,15 @@ func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
 	return template.HTML(sb.String())
 }
 
-func (r *prodRenderer) Render(ctx context.Context, props any) ([]byte, error) {
+func (r *prodRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
-	title, ok := TitleFromContext(ctx)
-	if !ok {
-		title = r.defaultTitle
+	title := r.defaultTitle
+	if v, ok := cfg.title.Get(); ok {
+		title = v
 	}
 
 	data := prodRendererData{

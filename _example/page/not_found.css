@@ -4,7 +4,6 @@
   justify-content: center;
   min-height: calc(100vh - 3.5rem);
   padding: 2rem 1.5rem;
-  background: #f9fafb;
 }
 
 .not-found-container {
@@ -17,31 +16,28 @@
   font-weight: 800;
   line-height: 1;
   margin: 0 0 0.5rem;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--accent);
 }
 
 .not-found-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--text-h);
   margin: 0 0 0.75rem;
 }
 
 .not-found-description {
   font-size: 0.9375rem;
-  color: #6b7280;
+  color: var(--text);
   margin: 0 0 2rem;
   line-height: 1.6;
 }
 
 .not-found-path {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 0.875em;
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--code-bg);
+  color: var(--text-h);
   padding: 0.1em 0.4em;
   border-radius: 0.25rem;
 }
@@ -57,7 +53,7 @@
   display: inline-block;
   padding: 0.625rem 1.25rem;
   border-radius: 0.5rem;
-  background: #4f46e5;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.875rem;
   font-weight: 600;
@@ -66,16 +62,16 @@
 }
 
 .btn-primary:hover {
-  background: #4338ca;
+  background: var(--accent-hover);
 }
 
 .btn-secondary {
   display: inline-block;
   padding: 0.625rem 1.25rem;
   border-radius: 0.5rem;
-  background: #ffffff;
-  color: #374151;
-  border: 1px solid #e5e7eb;
+  background: var(--bg);
+  color: var(--text-h);
+  border: 1px solid var(--border);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
@@ -83,6 +79,5 @@
 }
 
 .btn-secondary:hover {
-  background: #f3f4f6;
-  border-color: #d1d5db;
+  background: var(--code-bg);
 }

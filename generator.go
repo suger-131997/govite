@@ -2,14 +2,13 @@ package govite
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -17,7 +16,7 @@ import (
 )
 
 // EntryPointGenerator はテンプレートから Vite のエントリーポイントソースファイルを生成します。
-// 同一のエントリーポイントは workdir 以下に一度だけ書き込まれ、重複が防がれます。
+// 同一のエントリーポイントは _workdir 以下に一度だけ書き込まれ、重複が防がれます。
 // すべてのエントリーポイントを生成したあとに [EntryPointGenerator.GenerateConfig] を呼び出すと、
 // vite.config.ts が読み込む entries.gen.json が書き出されます。
 type EntryPointGenerator struct {
@@ -35,30 +34,7 @@ func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator
 	}
 }
 
-type entryPointGeneratorContextKey struct{}
-
-// WithEntryPointGenerator は指定した [EntryPointGenerator] を ctx に格納し、
-// 新しいコンテキストを返します。取り出すには [EntryPointGeneratorFromContext] を使用してください。
-func WithEntryPointGenerator(ctx context.Context, generator *EntryPointGenerator) context.Context {
-	return context.WithValue(ctx, entryPointGeneratorContextKey{}, generator)
-}
-
-// EntryPointGeneratorFromContext は [WithEntryPointGenerator] によって ctx に格納された
-// [EntryPointGenerator] を取り出します。
-// ジェネレーターが見つからない場合、または格納された値の型が不正な場合はエラーを返します。
-func EntryPointGeneratorFromContext(ctx context.Context) (*EntryPointGenerator, error) {
-	value := ctx.Value(entryPointGeneratorContextKey{})
-	if value == nil {
-		return nil, errors.New("entry point generator not found in context")
-	}
-	generator, ok := value.(*EntryPointGenerator)
-	if !ok {
-		return nil, errors.New("invalid entry point generator type in context")
-	}
-	return generator, nil
-}
-
-// Generate はジェネレーターの workdir 以下に entryPoint のファイルを書き出します。
+// Generate はジェネレーターの _workdir 以下に entryPoint のファイルを書き出します。
 // 同じエントリーポイントがすでに生成済みの場合、またはファイルシステム操作が失敗した場合はエラーを返します。
 func (g *EntryPointGenerator) Generate(entryPoint string) error {
 	if _, ok := g.entryPoints[entryPoint]; ok {
@@ -67,20 +43,20 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 
 	g.entryPoints[entryPoint] = struct{}{}
 
-	p := filepath.Join(g.workdir, entryPoint)
+	outputPath := filepath.Join(g.workdir, entryPoint)
 
-	err := os.MkdirAll(path.Dir(p), os.ModePerm)
+	err := os.MkdirAll(filepath.Dir(outputPath), os.ModePerm)
 	if err != nil {
 		return err
 	}
 
-	f, err := os.Create(p)
+	f, err := os.Create(outputPath)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
 
-	err = g.rootTmpl.Execute(f, map[string]interface{}{
+	err = g.rootTmpl.Execute(f, map[string]any{
 		"EntryPoint": entryPoint,
 	})
 	if err != nil {
@@ -94,13 +70,13 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 // このファイルは登録済みエントリーポイント名と絶対パスのマッピングを持ち、
 // vite.config.ts でビルド入力の設定に使用します。
 func (g *EntryPointGenerator) GenerateConfig() error {
-	m := make(map[string]string, len(g.entryPoints))
+	entries := make(map[string]string, len(g.entryPoints))
 
 	for entryPoint := range g.entryPoints {
-		m[entryPoint] = filepath.Join(g.workdir, entryPoint)
+		entries[entryPoint] = filepath.Join(g.workdir, entryPoint)
 	}
 
-	b, err := json.MarshalIndent(m, "", "  ")
+	b, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -120,34 +96,10 @@ type PropsTypeDefGenerator struct {
 	propsTypes []reflect.Type
 }
 
-// NewPropsTypeDefGenerator は空の PropsTypeDefGenerator を生成して返します。
-func NewPropsTypeDefGenerator() *PropsTypeDefGenerator {
+func newPropsTypeDefGenerator() *PropsTypeDefGenerator {
 	return &PropsTypeDefGenerator{
 		propsTypes: make([]reflect.Type, 0),
 	}
-}
-
-type propsTypeDefGeneratorContextKey struct{}
-
-// WithPropsTypeGenerator は指定した [PropsTypeDefGenerator] を ctx に格納し、
-// 新しいコンテキストを返します。取り出すには [PropsTypeDefGeneratorFromContext] を使用してください。
-func WithPropsTypeGenerator(ctx context.Context, generator *PropsTypeDefGenerator) context.Context {
-	return context.WithValue(ctx, propsTypeDefGeneratorContextKey{}, generator)
-}
-
-// PropsTypeDefGeneratorFromContext は [WithPropsTypeGenerator] によって ctx に格納された
-// [PropsTypeDefGenerator] を取り出します。
-// ジェネレーターが見つからない場合、または格納された値の型が不正な場合はエラーを返します。
-func PropsTypeDefGeneratorFromContext(ctx context.Context) (*PropsTypeDefGenerator, error) {
-	value := ctx.Value(propsTypeDefGeneratorContextKey{})
-	if value == nil {
-		return nil, errors.New("props type generator not found in context")
-	}
-	generator, ok := value.(*PropsTypeDefGenerator)
-	if !ok {
-		return nil, errors.New("invalid props type generator type in context")
-	}
-	return generator, nil
 }
 
 // RegisterPropsType は [PropsTypeDefGenerator.Generate] 呼び出し時に TypeScript の型定義を
@@ -211,10 +163,9 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 			typeName := t.Name()
 			if typeName == "" {
 				// 匿名構造体
-				var s bytes.Buffer
-				s.WriteString("{\n")
-				for i := range t.NumField() {
-					field := t.Field(i)
+				var b bytes.Buffer
+				b.WriteString("{\n")
+				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
 					}
@@ -224,18 +175,17 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 						parts := strings.Split(tag, ",")
 						fieldName = parts[0]
 					}
-					s.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
+					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
 				}
-				s.WriteString("}")
-				return s.String()
+				b.WriteString("}")
+				return b.String()
 			}
 
 			if !generatedTypes[t] {
 				generatedTypes[t] = true
-				var s bytes.Buffer
-				s.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
-				for i := range t.NumField() {
-					field := t.Field(i)
+				var b bytes.Buffer
+				b.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
+				for field := range t.Fields() {
 					if !field.IsExported() {
 						continue
 					}
@@ -245,10 +195,10 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 						parts := strings.Split(tag, ",")
 						fieldName = parts[0]
 					}
-					s.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
+					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
 				}
-				s.WriteString("}\n")
-				typeDefinitions = append(typeDefinitions, s.String())
+				b.WriteString("}\n")
+				typeDefinitions = append(typeDefinitions, b.String())
 			}
 			return typeName
 		case reflect.Interface:
@@ -262,8 +212,8 @@ func generatePropsTypeDef(pkgName string, propsTypes []reflect.Type) error {
 		processType(rt)
 	}
 
-	for i := len(typeDefinitions) - 1; i >= 0; i-- {
-		buf.WriteString(typeDefinitions[i])
+	for _, typeDefinition := range slices.Backward(typeDefinitions) {
+		buf.WriteString(typeDefinition)
 		buf.WriteString("\n")
 	}
 

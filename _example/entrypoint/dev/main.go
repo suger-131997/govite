@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -19,34 +18,24 @@ func main() {
 	)
 	flag.Parse()
 
-	dev, err := govite.NewDev()
+	hf, entryPointGen, propsTypeDefGen, err := govite.Dev(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	ctx := context.Background()
-
-	entryPointGenerator := dev.NewEntryPointGenerator(entryPointTmpl)
-	ctx = govite.WithEntryPointGenerator(ctx, entryPointGenerator)
-
-	propsTypeGenerator := govite.NewPropsTypeDefGenerator()
-	ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
-
-	ctx, err = dev.WithRenderCreator(ctx, htmlTemplate, "Go + Vite Demo")
+	mux, err := app.NewRouter(hf, http.FileServerFS(os.DirFS("./public")))
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	mux := app.NewRouter(ctx, http.FileServerFS(os.DirFS("./public")))
-
-	mux.Handle("/__govite/reload", dev.ReloadHandler())
+	mux.Handle("/__govite/reload", govite.DevReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
-	if err := entryPointGenerator.GenerateConfig(); err != nil {
+	if err := entryPointGen.GenerateConfig(); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := propsTypeGenerator.Generate(); err != nil {
+	if err := propsTypeDefGen.Generate(); err != nil {
 		log.Fatal(err)
 	}
 

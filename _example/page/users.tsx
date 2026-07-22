@@ -6,6 +6,7 @@ const statusClass: Record<string, string> = {
   Active: "status-active",
   Inactive: "status-inactive",
   Pending: "status-pending",
+  Deleted: "status-deleted",
 };
 
 function buildPageUrl(page: number, pageSize: number): string {

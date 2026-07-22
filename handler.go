@@ -1,17 +1,17 @@
 package govite
 
 import (
-	"context"
-	"log"
+	"fmt"
 	"net/http"
+	"reflect"
 )
 
 // PageHandler は props の型 T をパラメーターとするジェネリックな HTTP ページハンドラーです。
-// リクエスト処理をユーザーが提供する関数に委譲し、コンテキストに付与されたレンダラーを使って
-// HTML レスポンスを生成します。
+// リクエスト処理をユーザーが提供する関数に委譲し、[HandlerFactory.Handler] によって
+// 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, render func(ctx context.Context, props T))
+	handleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
@@ -19,58 +19,18 @@ type PageHandlerConfig[T any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
 	// HandleFunc はページのアプリケーションロジックです。HTTP リクエストとレンダーコールバックを受け取り、
-	// コンテキストと props を渡してレンダーコールバックを呼び出すと HTML 生成とレスポンス書き込みが行われます。
-	HandleFunc func(r *http.Request, render func(ctx context.Context, props T))
+	// ステータスコード、props、オプションを渡してレンダーコールバックを呼び出すと
+	// HTML 生成とレスポンス書き込みが行われます。
+	// レンダーコールバックはレンダリングに失敗した場合にエラーを返します。
+	// エラー時のレスポンスはライブラリが書き込むため、呼び出し側ではログ記録等に利用してください。
+	HandleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
-func NewPageHandler[T any](args PageHandlerConfig[T]) *PageHandler[T] {
+func NewPageHandler[T any](config PageHandlerConfig[T]) *PageHandler[T] {
 	return &PageHandler[T]{
-		entryPoint: args.EntryPoint,
-		handleFunc: args.HandleFunc,
-	}
-}
-
-// Handler はハンドラーの HandleFunc を呼び出してリクエストを処理する [net/http.HandlerFunc] を返します。
-// ctx から [Renderer] を生成できない場合はパニックします。
-// レンダラーは一度だけ生成され、以降のリクエストで再利用されます。
-func (h *PageHandler[T]) Handler(ctx context.Context) http.HandlerFunc {
-	var renderer Renderer
-	if rendererCreator, err := RenderCreatorFromContext(ctx); err != nil {
-		log.Fatalf(
-			"failed to get renderer creator from context at %s: %v",
-			h.entryPoint,
-			err,
-		)
-	} else {
-		if renderer, err = rendererCreator(ctx, h); err != nil {
-			log.Fatalf(
-				"failed to create renderer at %s: %v",
-				h.entryPoint,
-				err,
-			)
-		}
-	}
-
-	return func(w http.ResponseWriter, r *http.Request) {
-		h.handleFunc(r, func(ctx context.Context, props T) {
-			res, err := renderer.Render(ctx, props)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-
-			w.Header().Set("Content-Type", "text/html")
-
-			if stateCode, ok := StatusCodeFromContext(ctx); ok {
-				w.WriteHeader(stateCode)
-			}
-
-			if _, err := w.Write(res); err != nil {
-				log.Printf("failed to write response: %v", err)
-				return
-			}
-		})
+		entryPoint: config.EntryPoint,
+		handleFunc: config.HandleFunc,
 	}
 }
 
@@ -79,6 +39,47 @@ func (h *PageHandler[T]) EntryPoint() string {
 	return h.entryPoint
 }
 
-// DescribeProps は何も行わないメソッドです。開発モードのレンダラーセットアップ時に
-// リフレクションで props の型 T を取得するためだけに存在します。削除しないでください。
-func (h *PageHandler[T]) DescribeProps(t T) {}
+// PropsType は props の型 T に対応する [reflect.Type] を返します。
+func (h *PageHandler[T]) PropsType() reflect.Type {
+	return reflect.TypeFor[T]()
+}
+
+// HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
+// [net/http.HandlerFunc] を構築します。
+// 開発モードでは [Dev]、本番モードでは [Prod] で生成します。
+type HandlerFactory struct {
+	rendererFactory RendererFactory
+}
+
+// Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
+// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合は panic します。
+func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
+	renderer, err := hf.rendererFactory.Create(h)
+	if err != nil {
+		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
+	}
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		h.handleFunc(r, func(statusCode int, props T, opts ...RenderOption) error {
+			cfg := newCallConfig(opts)
+
+			if location, ok := cfg.response.redirect.Get(); ok {
+				w.Header().Set("Location", location)
+				w.WriteHeader(statusCode)
+				return nil
+			}
+
+			b, err := renderer.Render(props, &cfg.render)
+			if err != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return err
+			}
+
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(statusCode)
+
+			_, _ = w.Write(b)
+			return nil
+		})
+	}
+}

@@ -9,12 +9,12 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--text);
   margin-bottom: 1.5rem;
 }
 
 .about-breadcrumb a {
-  color: #4f46e5;
+  color: var(--accent);
   text-decoration: none;
 }
 
@@ -23,7 +23,7 @@
 }
 
 .breadcrumb-sep {
-  color: #d1d5db;
+  color: var(--border);
 }
 
 .about-title {
@@ -33,13 +33,13 @@
 }
 
 .about-message {
-  color: #6b7280;
+  color: var(--text);
   margin: 0 0 1.5rem;
 }
 
 .about-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 1.5rem;
 }
@@ -52,20 +52,20 @@
 
 .about-card p {
   margin: 0 0 0.5rem;
-  color: #374151;
+  color: var(--text-h);
   font-size: 0.9375rem;
 }
 
 .about-card code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 0.875em;
-  background: #f3f4f6;
+  background: var(--code-bg);
   padding: 0.1em 0.4em;
   border-radius: 0.25rem;
 }
 
 .about-link {
-  color: #4f46e5;
+  color: var(--accent);
   font-weight: 500;
   text-decoration: none;
 }

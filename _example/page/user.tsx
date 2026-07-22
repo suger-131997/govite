@@ -14,6 +14,7 @@ const statusClass: Record<string, string> = {
   Active: "status-active",
   Inactive: "status-inactive",
   Pending: "status-pending",
+  Deleted: "status-deleted",
 };
 
 const UserPage = (p: UserDetailProps) => {

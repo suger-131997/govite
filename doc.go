@@ -13,11 +13,10 @@
 //
 // # 使い方
 //
-// 開発モードでは [NewDev]、本番モードでは [NewProd] で設定を作成し、
-// それぞれの WithRenderCreator メソッドでレンダラーファクトリーを [context.Context] に付与します。
-// [NewPageHandler] でページハンドラーを作成し、[PageHandler.Handler] から
+// 開発モードでは [Dev]、本番モードでは [Prod] で [HandlerFactory] を作成します。
+// [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Handler] で
 // [net/http.HandlerFunc] を取得してください。
 //
-// HTTP ステータスコードやページタイトルなどのページ固有の値は、
-// [WithStatusCode] や [WithTitle] を使ってコンテキスト経由で渡せます。
+// HTTP ステータスコードはレンダーコールバックの引数として直接渡します。
+// ページタイトルなどのオプションは [WithTitle] などの [RenderOption] で設定します。
 package govite
