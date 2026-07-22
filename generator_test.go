@@ -91,6 +91,14 @@ type ArrayProps struct {
 	Fixed [3]int `json:"fixed"`
 }
 
+type PointerProps struct {
+	Name     *string      `json:"name"`
+	Age      *int         `json:"age"`
+	Child    *NestedChild `json:"child"`
+	Tags     *[]string    `json:"tags"`
+	Required string       `json:"required"`
+}
+
 func TestGeneratePropsTypeDef(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -182,6 +190,11 @@ func TestGeneratePropsTypeDef(t *testing.T) {
 				reflect.TypeFor[NestedSliceProps](),
 			},
 			"16_shared_nested_type.d.ts",
+		},
+		{
+			"pointer fields",
+			[]reflect.Type{reflect.TypeFor[PointerProps]()},
+			"17_pointer_fields.d.ts",
 		},
 	}
 

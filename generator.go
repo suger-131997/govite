@@ -158,6 +158,8 @@ func generatePropsTypeDef(propsTypes []reflect.Type) []byte {
 			return "number"
 		case reflect.Bool:
 			return "boolean"
+		case reflect.Pointer:
+			return processType(t.Elem()) + " | null"
 		case reflect.Slice, reflect.Array:
 			return processType(t.Elem()) + "[]"
 		case reflect.Map:
