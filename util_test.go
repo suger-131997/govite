@@ -47,6 +47,7 @@ func TestTry(t *testing.T) {
 		{"panic with error", func() { panic(sentinelErr) }, "sentinel", sentinelErr},
 		{"panic with string", func() { panic("something went wrong") }, "something went wrong", nil},
 		{"panic with int", func() { panic(123) }, "123", nil},
+		{"panic with nil", func() { panic(nil) }, "runtime error: panic called with nil argument", nil},
 	}
 
 	for _, tt := range tests {

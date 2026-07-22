@@ -1,52 +1,61 @@
 package govite
 
 import (
-	"path/filepath"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestDevOption(t *testing.T) {
 	tests := []struct {
-		name           string
-		opts           []DevOption
-		wantWorkdir    string
-		wantViteServer string
-		wantReloadPath string
+		name string
+		opts []DevOption
+		want devConfig
 	}{
 		{
 			"defaults",
 			nil,
-			filepath.Join("tmp", "govite"),
-			"http://localhost:5173",
-			"/__govite/reload",
+			devConfig{
+				workdirBase: "tmp",
+				viteServer:  "http://localhost:5173",
+				reloadPath:  "/__govite/reload",
+			},
 		},
 		{
 			"WithWorkdir",
 			[]DevOption{WithWorkdir("build")},
-			filepath.Join("build", "govite"),
-			"http://localhost:5173",
-			"/__govite/reload",
+			devConfig{
+				workdirBase: "build",
+				viteServer:  "http://localhost:5173",
+				reloadPath:  "/__govite/reload",
+			},
 		},
 		{
 			"WithWorkdir nested",
 			[]DevOption{WithWorkdir("out/dev")},
-			filepath.Join("out/dev", "govite"),
-			"http://localhost:5173",
-			"/__govite/reload",
+			devConfig{
+				workdirBase: "out/dev",
+				viteServer:  "http://localhost:5173",
+				reloadPath:  "/__govite/reload",
+			},
 		},
 		{
 			"WithViteServer",
 			[]DevOption{WithViteServer("http://localhost:3000")},
-			filepath.Join("tmp", "govite"),
-			"http://localhost:3000",
-			"/__govite/reload",
+			devConfig{
+				workdirBase: "tmp",
+				viteServer:  "http://localhost:3000",
+				reloadPath:  "/__govite/reload",
+			},
 		},
 		{
 			"WithReloadPath",
 			[]DevOption{WithReloadPath("/reload")},
-			filepath.Join("tmp", "govite"),
-			"http://localhost:5173",
-			"/reload",
+			devConfig{
+				workdirBase: "tmp",
+				viteServer:  "http://localhost:5173",
+				reloadPath:  "/reload",
+			},
 		},
 		{
 			"all options",
@@ -55,9 +64,11 @@ func TestDevOption(t *testing.T) {
 				WithViteServer("http://192.168.1.10:5173"),
 				WithReloadPath("/__custom/reload"),
 			},
-			filepath.Join("build", "govite"),
-			"http://192.168.1.10:5173",
-			"/__custom/reload",
+			devConfig{
+				workdirBase: "build",
+				viteServer:  "http://192.168.1.10:5173",
+				reloadPath:  "/__custom/reload",
+			},
 		},
 	}
 
@@ -72,14 +83,8 @@ func TestDevOption(t *testing.T) {
 				opt(cfg)
 			}
 
-			if got := cfg.workdir(); got != tt.wantWorkdir {
-				t.Fatalf("workdir: got %q, want %q", got, tt.wantWorkdir)
-			}
-			if cfg.viteServer != tt.wantViteServer {
-				t.Fatalf("viteServer: got %q, want %q", cfg.viteServer, tt.wantViteServer)
-			}
-			if cfg.reloadPath != tt.wantReloadPath {
-				t.Fatalf("reloadPath: got %q, want %q", cfg.reloadPath, tt.wantReloadPath)
+			if diff := cmp.Diff(tt.want, *cfg, cmp.AllowUnexported(devConfig{})); diff != "" {
+				t.Fatalf("(-want +got)\n%s", diff)
 			}
 		})
 	}
