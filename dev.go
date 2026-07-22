@@ -48,7 +48,7 @@ func WithReloadPath(path string) DevOption {
 }
 
 // Dev は開発モードの [HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
-// _workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
+// workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
 func Dev(
 	entryPointTmpl string,
 	htmlTemplate, defaultTitle string,
@@ -63,8 +63,8 @@ func Dev(
 		opt(cfg)
 	}
 
-	if err := os.MkdirAll(cfg.workdir(), 0644); err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to create _workdir: %w", err)
+	if err := os.MkdirAll(cfg.workdir(), 0755); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to create workdir: %w", err)
 	}
 
 	tmpl, err := template.New("index").Parse(htmlTemplate)
