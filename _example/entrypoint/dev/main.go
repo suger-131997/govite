@@ -18,7 +18,7 @@ func main() {
 	)
 	flag.Parse()
 
-	hf, entryPointGen, propsTypeDefGen, err := govite.Dev(entryPointTmpl, htmlTemplate, "Go + Vite Demo")
+	hf, entryPointGen, propsTypeDefGen, err := govite.Dev(rootComponentTmpl, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -84,7 +84,7 @@ const htmlTemplate = `
 </html>
 `
 
-const entryPointTmpl = `
+const rootComponentTmpl = `
 import { StrictMode } from "react";
 import { createRoot } from 'react-dom/client'
 import App from '~/{{ .EntryPoint }}'

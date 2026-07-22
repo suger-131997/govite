@@ -20,18 +20,23 @@ import (
 // すべてのエントリーポイントを生成したあとに [EntryPointGenerator.GenerateConfig] を呼び出すと、
 // vite.config.ts が読み込む entries.gen.json が書き出されます。
 type EntryPointGenerator struct {
-	workdir  string
-	rootTmpl *template.Template
+	workdir           string
+	rootComponentTmpl *template.Template
 
 	entryPoints map[string]struct{}
 }
 
-func newEntryPointGenerator(workdir, entryPointTmpl string) *EntryPointGenerator {
-	return &EntryPointGenerator{
-		workdir:     workdir,
-		rootTmpl:    template.Must(template.New("root").Parse(entryPointTmpl)),
-		entryPoints: make(map[string]struct{}),
+func newEntryPointGenerator(workdir, rootComponentTmpl string) (*EntryPointGenerator, error) {
+	tmpl, err := template.New("root").Parse(rootComponentTmpl)
+	if err != nil {
+		return nil, err
 	}
+
+	return &EntryPointGenerator{
+		workdir:           workdir,
+		rootComponentTmpl: tmpl,
+		entryPoints:       make(map[string]struct{}),
+	}, nil
 }
 
 // Generate はジェネレーターの _workdir 以下に entryPoint のファイルを書き出します。
@@ -56,7 +61,7 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 	}
 	defer f.Close()
 
-	err = g.rootTmpl.Execute(f, map[string]any{
+	err = g.rootComponentTmpl.Execute(f, map[string]any{
 		"EntryPoint": entryPoint,
 	})
 	if err != nil {

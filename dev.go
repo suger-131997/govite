@@ -13,20 +13,20 @@ import (
 type DevOption func(*devConfig)
 
 type devConfig struct {
-	_workdir   string
-	viteServer string
-	reloadPath string
+	workdirBase string
+	viteServer  string
+	reloadPath  string
 }
 
 func (c *devConfig) workdir() string {
-	return filepath.Join(c._workdir, "govite")
+	return filepath.Join(c.workdirBase, "govite")
 }
 
 // WithWorkdir はエントリーポイントファイルの出力先ディレクトリを変更します。
 // デフォルトは "tmp" です。
 func WithWorkdir(dir string) DevOption {
 	return func(c *devConfig) {
-		c._workdir = dir
+		c.workdirBase = dir
 	}
 }
 
@@ -50,14 +50,14 @@ func WithReloadPath(path string) DevOption {
 // Dev は開発モードの [HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
 // workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
 func Dev(
-	entryPointTmpl string,
+	rootComponentTmpl string,
 	htmlTemplate, defaultTitle string,
 	opts ...DevOption,
 ) (*HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
 	cfg := &devConfig{
-		_workdir:   "tmp",
-		viteServer: "http://localhost:5173",
-		reloadPath: "/__govite/reload",
+		workdirBase: "tmp",
+		viteServer:  "http://localhost:5173",
+		reloadPath:  "/__govite/reload",
 	}
 	for _, opt := range opts {
 		opt(cfg)
@@ -72,7 +72,11 @@ func Dev(
 		return nil, nil, nil, err
 	}
 
-	entryPointGen := newEntryPointGenerator(cfg.workdir(), entryPointTmpl)
+	entryPointGen, err := newEntryPointGenerator(cfg.workdir(), rootComponentTmpl)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
 	propsTypeDefGen := newPropsTypeDefGenerator()
 
 	hf := &HandlerFactory{
