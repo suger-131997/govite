@@ -52,7 +52,6 @@ type NestedProps struct {
 type AnonStructProps struct {
 	Info struct {
 		X int `json:"x"`
-		y int
 	} `json:"info"`
 }
 
@@ -89,6 +88,22 @@ type MapOfStructProps struct {
 
 type ArrayProps struct {
 	Fixed [3]int `json:"fixed"`
+}
+
+type JsonIgnoreProps struct {
+	Name   string `json:"name"`
+	Secret string `json:"-"`
+	Age    int    `json:"age"`
+}
+
+type JsonOmitemptyProps struct {
+	Name  string `json:",omitempty"`
+	Value int    `json:"value,omitempty"`
+}
+
+type SliceOfPointersProps struct {
+	Items []*NestedChild `json:"items"`
+	Names []*string      `json:"names"`
 }
 
 type PointerProps struct {
@@ -195,6 +210,21 @@ func TestGeneratePropsTypeDef(t *testing.T) {
 			"pointer fields",
 			[]reflect.Type{reflect.TypeFor[PointerProps]()},
 			"17_pointer_fields.d.ts",
+		},
+		{
+			"json:- fields are skipped",
+			[]reflect.Type{reflect.TypeFor[JsonIgnoreProps]()},
+			"18_json_ignore.d.ts",
+		},
+		{
+			"json omitempty without name uses field name",
+			[]reflect.Type{reflect.TypeFor[JsonOmitemptyProps]()},
+			"19_json_omitempty.d.ts",
+		},
+		{
+			"slice of pointers wraps union in parens",
+			[]reflect.Type{reflect.TypeFor[SliceOfPointersProps]()},
+			"20_slice_of_pointers.d.ts",
 		},
 	}
 

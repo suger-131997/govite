@@ -147,6 +147,28 @@ func generatePropsTypeDef(propsTypes []reflect.Type) []byte {
 	generatedTypes := make(map[reflect.Type]bool)
 	var typeDefinitions []string
 
+	writeFields := func(t reflect.Type, processType func(reflect.Type) string) string {
+		var b bytes.Buffer
+		for field := range t.Fields() {
+			if !field.IsExported() {
+				continue
+			}
+			tag := field.Tag.Get("json")
+			if tag == "-" {
+				continue
+			}
+			fieldName := field.Name
+			if tag != "" {
+				parts := strings.Split(tag, ",")
+				if parts[0] != "" {
+					fieldName = parts[0]
+				}
+			}
+			b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
+		}
+		return b.String()
+	}
+
 	var processType func(t reflect.Type) string
 	processType = func(t reflect.Type) string {
 		switch t.Kind() {
@@ -161,7 +183,11 @@ func generatePropsTypeDef(propsTypes []reflect.Type) []byte {
 		case reflect.Pointer:
 			return processType(t.Elem()) + " | null"
 		case reflect.Slice, reflect.Array:
-			return processType(t.Elem()) + "[]"
+			elem := processType(t.Elem())
+			if strings.Contains(elem, " | ") {
+				return "(" + elem + ")[]"
+			}
+			return elem + "[]"
 		case reflect.Map:
 			keyType := processType(t.Key())
 			valueType := processType(t.Elem())
@@ -173,43 +199,14 @@ func generatePropsTypeDef(propsTypes []reflect.Type) []byte {
 
 			typeName := t.Name()
 			if typeName == "" {
-				// 匿名構造体
-				var b bytes.Buffer
-				b.WriteString("{\n")
-				for field := range t.Fields() {
-					if !field.IsExported() {
-						continue
-					}
-					tag := field.Tag.Get("json")
-					fieldName := field.Name
-					if tag != "" && tag != "-" {
-						parts := strings.Split(tag, ",")
-						fieldName = parts[0]
-					}
-					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
-				}
-				b.WriteString("}")
-				return b.String()
+				return "{\n" + writeFields(t, processType) + "}"
 			}
 
 			if !generatedTypes[t] {
 				generatedTypes[t] = true
-				var b bytes.Buffer
-				b.WriteString(fmt.Sprintf("export type %s = {\n", typeName))
-				for field := range t.Fields() {
-					if !field.IsExported() {
-						continue
-					}
-					tag := field.Tag.Get("json")
-					fieldName := field.Name
-					if tag != "" && tag != "-" {
-						parts := strings.Split(tag, ",")
-						fieldName = parts[0]
-					}
-					b.WriteString(fmt.Sprintf("  %s: %s;\n", fieldName, processType(field.Type)))
-				}
-				b.WriteString("}\n")
-				typeDefinitions = append(typeDefinitions, b.String())
+				typeDefinitions = append(typeDefinitions,
+					fmt.Sprintf("export type %s = {\n%s}\n", typeName, writeFields(t, processType)),
+				)
 			}
 			return typeName
 		case reflect.Interface:
