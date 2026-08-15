@@ -7,140 +7,113 @@ import (
 )
 
 func TestDocument(t *testing.T) {
-	tests := []struct {
-		name string
-		do   func(doc *Document)
-		want Document
-	}{
-		{
-			"defaults",
-			func(doc *Document) {},
-			Document{},
-		},
-		{
-			"SetTitle",
-			func(doc *Document) {
-				doc.SetTitle("Hello")
-			},
-			Document{title: Some("Hello")},
-		},
-		{
-			"SetTitle empty string",
-			func(doc *Document) {
-				doc.SetTitle("")
-			},
-			Document{title: Some("")},
-		},
-		{
-			"last SetTitle wins",
-			func(doc *Document) {
-				doc.SetTitle("First")
-				doc.SetTitle("Second")
-			},
-			Document{title: Some("Second")},
-		},
-		{
-			"SetLang",
-			func(doc *Document) {
-				doc.SetLang("en")
-			},
-			Document{lang: Some("en")},
-		},
-		{
-			"last SetLang wins",
-			func(doc *Document) {
-				doc.SetLang("en")
-				doc.SetLang("ja")
-			},
-			Document{lang: Some("ja")},
-		},
-		{
-			"SetMeta",
-			func(doc *Document) {
-				doc.SetMeta("description", "A great app")
-			},
-			Document{metas: []MetaTag{{Name: "description", Content: "A great app"}}},
-		},
-		{
-			"SetMeta multiple names keeps insertion order",
-			func(doc *Document) {
-				doc.SetMeta("description", "A great app")
-				doc.SetMeta("robots", "noindex")
-			},
-			Document{metas: []MetaTag{
-				{Name: "description", Content: "A great app"},
-				{Name: "robots", Content: "noindex"},
-			}},
-		},
-		{
-			"SetMeta same name overwrites content in place",
-			func(doc *Document) {
-				doc.SetMeta("description", "First")
-				doc.SetMeta("robots", "noindex")
-				doc.SetMeta("description", "Second")
-			},
-			Document{metas: []MetaTag{
-				{Name: "description", Content: "Second"},
-				{Name: "robots", Content: "noindex"},
-			}},
-		},
-		{
-			"SetCharset",
-			func(doc *Document) {
-				doc.SetCharset("Shift_JIS")
-			},
-			Document{charset: Some("Shift_JIS")},
-		},
-		{
-			"last SetCharset wins",
-			func(doc *Document) {
-				doc.SetCharset("Shift_JIS")
-				doc.SetCharset("UTF-8")
-			},
-			Document{charset: Some("UTF-8")},
-		},
-		{
-			"SetFavicon",
-			func(doc *Document) {
-				doc.SetFavicon("/custom-favicon.svg")
-			},
-			Document{favicon: Some("/custom-favicon.svg")},
-		},
-		{
-			"last SetFavicon wins",
-			func(doc *Document) {
-				doc.SetFavicon("/first.svg")
-				doc.SetFavicon("/second.svg")
-			},
-			Document{favicon: Some("/second.svg")},
-		},
-		{
-			"all setters together",
-			func(doc *Document) {
-				doc.SetTitle("Hello")
-				doc.SetLang("en")
-				doc.SetMeta("description", "A great app")
-				doc.SetCharset("UTF-8")
-				doc.SetFavicon("/favicon.svg")
-			},
-			Document{
-				title:   Some("Hello"),
-				lang:    Some("en"),
-				charset: Some("UTF-8"),
-				favicon: Some("/favicon.svg"),
-				metas:   []MetaTag{{Name: "description", Content: "A great app"}},
-			},
-		},
-	}
+	t.Run("defaults", func(t *testing.T) {
+		doc := &Document{}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			doc := &Document{}
-			tt.do(doc)
+		if title, ok := doc.Title(); ok {
+			t.Errorf("Title() = (%q, %v), want ok=false", title, ok)
+		}
+		if lang, ok := doc.Lang(); ok {
+			t.Errorf("Lang() = (%q, %v), want ok=false", lang, ok)
+		}
+		if charset, ok := doc.Charset(); ok {
+			t.Errorf("Charset() = (%q, %v), want ok=false", charset, ok)
+		}
+		if favicon, ok := doc.Favicon(); ok {
+			t.Errorf("Favicon() = (%q, %v), want ok=false", favicon, ok)
+		}
+		if metas := doc.Metas(); len(metas) != 0 {
+			t.Errorf("Metas() = %v, want empty", metas)
+		}
+	})
 
-			if diff := cmp.Diff(tt.want, *doc, cmp.AllowUnexported(Document{}, Optional[string]{})); diff != "" {
-				t.Fatalf("(-want +got)\n%s", diff)
-			}
-		})
-	}
+	t.Run("Title", func(t *testing.T) {
+		doc := &Document{}
+
+		doc.SetTitle("Hello")
+		if title, ok := doc.Title(); !ok || title != "Hello" {
+			t.Errorf("Title() = (%q, %v), want (%q, true)", title, ok, "Hello")
+		}
+
+		doc.SetTitle("")
+		if title, ok := doc.Title(); !ok || title != "" {
+			t.Errorf("Title() after SetTitle(\"\") = (%q, %v), want (%q, true)", title, ok, "")
+		}
+
+		doc.SetTitle("First")
+		doc.SetTitle("Second")
+		if title, ok := doc.Title(); !ok || title != "Second" {
+			t.Errorf("Title() after two SetTitle calls = (%q, %v), want (%q, true) (last call wins)", title, ok, "Second")
+		}
+	})
+
+	t.Run("Lang", func(t *testing.T) {
+		doc := &Document{}
+
+		doc.SetLang("en")
+		if lang, ok := doc.Lang(); !ok || lang != "en" {
+			t.Errorf("Lang() = (%q, %v), want (%q, true)", lang, ok, "en")
+		}
+
+		doc.SetLang("ja")
+		if lang, ok := doc.Lang(); !ok || lang != "ja" {
+			t.Errorf("Lang() after second SetLang call = (%q, %v), want (%q, true) (last call wins)", lang, ok, "ja")
+		}
+	})
+
+	t.Run("Charset", func(t *testing.T) {
+		doc := &Document{}
+
+		doc.SetCharset("Shift_JIS")
+		if charset, ok := doc.Charset(); !ok || charset != "Shift_JIS" {
+			t.Errorf("Charset() = (%q, %v), want (%q, true)", charset, ok, "Shift_JIS")
+		}
+
+		doc.SetCharset("UTF-8")
+		if charset, ok := doc.Charset(); !ok || charset != "UTF-8" {
+			t.Errorf("Charset() after second SetCharset call = (%q, %v), want (%q, true) (last call wins)", charset, ok, "UTF-8")
+		}
+	})
+
+	t.Run("Favicon", func(t *testing.T) {
+		doc := &Document{}
+
+		doc.SetFavicon("/custom-favicon.svg")
+		if favicon, ok := doc.Favicon(); !ok || favicon != "/custom-favicon.svg" {
+			t.Errorf("Favicon() = (%q, %v), want (%q, true)", favicon, ok, "/custom-favicon.svg")
+		}
+
+		doc.SetFavicon("/second.svg")
+		if favicon, ok := doc.Favicon(); !ok || favicon != "/second.svg" {
+			t.Errorf("Favicon() after second SetFavicon call = (%q, %v), want (%q, true) (last call wins)", favicon, ok, "/second.svg")
+		}
+	})
+
+	t.Run("Meta", func(t *testing.T) {
+		doc := &Document{}
+
+		doc.SetMeta("description", "A great app")
+		want := []MetaTag{{Name: "description", Content: "A great app"}}
+		if diff := cmp.Diff(want, doc.Metas()); diff != "" {
+			t.Fatalf("Metas() after SetMeta (-want +got)\n%s", diff)
+		}
+
+		doc.SetMeta("robots", "noindex")
+		want = []MetaTag{
+			{Name: "description", Content: "A great app"},
+			{Name: "robots", Content: "noindex"},
+		}
+		if diff := cmp.Diff(want, doc.Metas()); diff != "" {
+			t.Fatalf("Metas() with a second, distinct name (-want +got)\n%s", diff)
+		}
+
+		doc.SetMeta("description", "Second")
+		want = []MetaTag{
+			{Name: "description", Content: "Second"},
+			{Name: "robots", Content: "noindex"},
+		}
+		if diff := cmp.Diff(want, doc.Metas()); diff != "" {
+			t.Fatalf("Metas() after overwriting an existing name (-want +got)\n%s", diff)
+		}
+	})
 }
