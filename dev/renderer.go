@@ -23,6 +23,10 @@ type rendererFactory struct {
 }
 
 func (rf *rendererFactory) Create(handler govite.PageHandlerInfo) (govite.Renderer, error) {
+	if err := validateInputTags(handler.InputType()); err != nil {
+		return nil, err
+	}
+
 	err := rf.entryPointGenerator.Generate(handler.EntryPoint())
 	if err != nil {
 		return nil, err

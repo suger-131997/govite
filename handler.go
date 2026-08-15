@@ -48,6 +48,11 @@ func (h *PageHandler[Input, Props]) PropsType() reflect.Type {
 	return reflect.TypeFor[Props]()
 }
 
+// InputType は入力の型 Input に対応する [reflect.Type] を返します。
+func (h *PageHandler[Input, Props]) InputType() reflect.Type {
+	return reflect.TypeFor[Input]()
+}
+
 // HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
 // [net/http.HandlerFunc] を構築します。
 // 開発モードでは [github.com/suger-131997/govite/dev.New]、本番モードでは [New] で生成します。
@@ -70,17 +75,14 @@ func (hf *HandlerFactory) SetOnError(onError func(err error)) {
 }
 
 // Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
-// [net/http.HandlerFunc] を返します。
-// レンダラーの生成に失敗した場合、または Input のフィールドに `path`/`query`/`header` タグが
-// 複数指定されている場合は panic します。
+// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合は panic します。
+// （[RendererFactory] の実装によっては、Input のタグの妥当性など他の検証もこの時点で
+// 行われることがあります。例えば [github.com/suger-131997/govite/dev] は
+// `path`/`query`/`header` タグが同一フィールドに複数指定されていないかを検証します。）
 func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Props]) http.HandlerFunc {
 	pageRenderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
 		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
-	}
-
-	if err := validateInputTags(reflect.TypeFor[Input]()); err != nil {
-		panic(fmt.Errorf("invalid input type for %s: %w", h.entryPoint, err))
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {

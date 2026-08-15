@@ -23,4 +23,5 @@ type Renderer interface {
 type PageHandlerInfo interface {
 	EntryPoint() string
 	PropsType() reflect.Type
+	InputType() reflect.Type
 }
