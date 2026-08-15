@@ -1,4 +1,4 @@
-import type { UserDetailProps } from "~/types.page.gen.d.ts";
+import type { UserDetailProps } from "~/types/types.page.gen.d.ts";
 import Header from "~/components/Header";
 import "./user.css";
 

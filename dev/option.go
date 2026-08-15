@@ -12,6 +12,7 @@ type config struct {
 	rootComponentTmpl string
 	htmlTemplate      string
 	defaultTitle      string
+	typeDefDir        string
 }
 
 // newConfig はデフォルト値を詰めた config を返します。
@@ -23,6 +24,7 @@ func newConfig() *config {
 		rootComponentTmpl: defaultRootComponentTmpl,
 		htmlTemplate:      defaultHTMLTemplate,
 		defaultTitle:      defaultPageTitle,
+		typeDefDir:        ".",
 	}
 }
 
@@ -74,6 +76,14 @@ func WithHTMLTemplate(tmpl string) Option {
 func WithDefaultTitle(title string) Option {
 	return func(c *config) {
 		c.defaultTitle = title
+	}
+}
+
+// WithTypeDefDir は [PropsTypeDefGenerator.Generate] が TypeScript の型定義ファイルを
+// 書き出すディレクトリを変更します。デフォルトはカレントディレクトリです。
+func WithTypeDefDir(dir string) Option {
+	return func(c *config) {
+		c.typeDefDir = dir
 	}
 }
 

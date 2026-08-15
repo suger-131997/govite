@@ -18,7 +18,7 @@ func main() {
 	)
 	flag.Parse()
 
-	hf, entryPointGen, propsTypeDefGen, err := dev.New(dev.WithDefaultTitle("Go + Vite Demo"))
+	hf, entryPointGen, propsTypeDefGen, err := dev.New(dev.WithDefaultTitle("Go + Vite Demo"), dev.WithTypeDefDir("./types"))
 	if err != nil {
 		log.Fatal(err)
 	}

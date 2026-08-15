@@ -53,6 +53,11 @@ func TestOption(t *testing.T) {
 			withConfig(func(c *config) { c.defaultTitle = "My App" }),
 		},
 		{
+			"WithTypeDefDir",
+			[]Option{WithTypeDefDir("gen/types")},
+			withConfig(func(c *config) { c.typeDefDir = "gen/types" }),
+		},
+		{
 			"all options",
 			[]Option{
 				WithWorkdir("build"),
@@ -61,6 +66,7 @@ func TestOption(t *testing.T) {
 				WithRootComponentTemplate("<App/>"),
 				WithHTMLTemplate("<html></html>"),
 				WithDefaultTitle("My App"),
+				WithTypeDefDir("gen/types"),
 			},
 			withConfig(func(c *config) {
 				c.workdirBase = "build"
@@ -69,6 +75,7 @@ func TestOption(t *testing.T) {
 				c.rootComponentTmpl = "<App/>"
 				c.htmlTemplate = "<html></html>"
 				c.defaultTitle = "My App"
+				c.typeDefDir = "gen/types"
 			}),
 		},
 	}

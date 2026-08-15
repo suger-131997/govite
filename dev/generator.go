@@ -98,11 +98,13 @@ func (g *EntryPointGenerator) GenerateConfig() error {
 // 対応する TypeScript の型定義ファイル (*.d.ts) を生成します。
 // 型はパッケージパスでグループ化され、パッケージごとに 1 つの .d.ts ファイルが生成されます。
 type PropsTypeDefGenerator struct {
+	dir        string
 	propsTypes []reflect.Type
 }
 
-func newPropsTypeDefGenerator() *PropsTypeDefGenerator {
+func newPropsTypeDefGenerator(dir string) *PropsTypeDefGenerator {
 	return &PropsTypeDefGenerator{
+		dir:        dir,
 		propsTypes: make([]reflect.Type, 0),
 	}
 }
@@ -113,7 +115,8 @@ func (g *PropsTypeDefGenerator) RegisterPropsType(rt reflect.Type) {
 	g.propsTypes = append(g.propsTypes, rt)
 }
 
-// Generate は登録済みのすべての props 型に対して TypeScript の型定義ファイルを書き出します。
+// Generate は登録済みのすべての props 型に対して TypeScript の型定義ファイルを、
+// [WithTypeDefDir] で指定したディレクトリ（デフォルトはカレントディレクトリ）以下に書き出します。
 // パッケージごとに types.gen.<pkg>.d.ts という名前のファイルが生成されます
 // (例: types.gen.mypkg.mysubpkg.d.ts)。既存のファイルは上書きされます。
 func (g *PropsTypeDefGenerator) Generate() error {
@@ -128,9 +131,14 @@ func (g *PropsTypeDefGenerator) Generate() error {
 		return err
 	}
 
+	if err := os.MkdirAll(g.dir, os.ModePerm); err != nil {
+		return err
+	}
+
 	for pkgName, rts := range grouping {
+		filename := fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(strings.TrimPrefix(pkgName, modulePath), "/"), "/", "."))
 		if err := os.WriteFile(
-			fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(strings.TrimPrefix(pkgName, modulePath), "/"), "/", ".")),
+			filepath.Join(g.dir, filename),
 			generatePropsTypeDef(rts),
 			0644,
 		); err != nil {

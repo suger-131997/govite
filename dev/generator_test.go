@@ -242,3 +242,25 @@ func TestGeneratePropsTypeDef(t *testing.T) {
 		})
 	}
 }
+
+func TestPropsTypeDefGeneratorGenerate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "gen", "types")
+
+	g := newPropsTypeDefGenerator(dir)
+	g.RegisterPropsType(reflect.TypeFor[SimpleProps]())
+
+	if err := g.Generate(); err != nil {
+		t.Fatalf("Generate() error = %v", err)
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("failed to read dir: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d files in %s, want 1", len(entries), dir)
+	}
+	if got, want := entries[0].Name(), "types.dev.gen.d.ts"; got != want {
+		t.Fatalf("got filename %q, want %q", got, want)
+	}
+}

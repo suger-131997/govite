@@ -36,7 +36,7 @@ func New(opts ...Option) (*govite.HandlerFactory, *EntryPointGenerator, *PropsTy
 		return nil, nil, nil, err
 	}
 
-	propsTypeDefGen := newPropsTypeDefGenerator()
+	propsTypeDefGen := newPropsTypeDefGenerator(cfg.typeDefDir)
 
 	hf := govite.NewHandlerFactory(&rendererFactory{
 		entryPointGenerator:   entryPointGen,
