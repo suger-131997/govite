@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,6 +113,94 @@ type PointerProps struct {
 	Child    *NestedChild `json:"child"`
 	Tags     *[]string    `json:"tags"`
 	Required string       `json:"required"`
+}
+
+func TestNewEntryPointGenerator(t *testing.T) {
+	t.Run("invalid root component template returns an error", func(t *testing.T) {
+		_, err := newEntryPointGenerator(t.TempDir(), `{{ .Broken `)
+		if err == nil {
+			t.Fatal("newEntryPointGenerator() error = nil, want error")
+		}
+	})
+}
+
+func TestEntryPointGeneratorGenerate(t *testing.T) {
+	t.Run("golden file", func(t *testing.T) {
+		workdir := t.TempDir()
+		g, err := newEntryPointGenerator(workdir, defaultRootComponentTmpl)
+		if err != nil {
+			t.Fatalf("newEntryPointGenerator() error = %v", err)
+		}
+
+		if err := g.Generate("pages/index.tsx"); err != nil {
+			t.Fatalf("Generate() error = %v", err)
+		}
+
+		got, err := os.ReadFile(filepath.Join(workdir, "pages/index.tsx"))
+		if err != nil {
+			t.Fatalf("failed to read generated file: %v", err)
+		}
+
+		want, err := os.ReadFile(filepath.Join("testdata", "entry_point_generator_generate", "pages_index.tsx"))
+		if err != nil {
+			t.Fatalf("failed to read want file: %v", err)
+		}
+
+		if diff := cmp.Diff(string(want), string(got)); diff != "" {
+			t.Fatalf("(-want +got)\n%s", diff)
+		}
+	})
+
+	t.Run("duplicate entry point returns an error", func(t *testing.T) {
+		g, err := newEntryPointGenerator(t.TempDir(), defaultRootComponentTmpl)
+		if err != nil {
+			t.Fatalf("newEntryPointGenerator() error = %v", err)
+		}
+		if err := g.Generate("pages/index.tsx"); err != nil {
+			t.Fatalf("Generate() error = %v", err)
+		}
+
+		if err := g.Generate("pages/index.tsx"); err == nil {
+			t.Fatal("Generate() with a duplicate entry point error = nil, want error")
+		}
+	})
+}
+
+func TestEntryPointGeneratorGenerateConfig(t *testing.T) {
+	// t.Chdir で作業ディレクトリを移動する前に、パッケージディレクトリ相対の golden file を読んでおく。
+	wantTmpl, err := os.ReadFile(filepath.Join("testdata", "entry_point_generator_generate_config", "entries.gen.json"))
+	if err != nil {
+		t.Fatalf("failed to read want file: %v", err)
+	}
+
+	workdir := t.TempDir()
+	g, err := newEntryPointGenerator(workdir, defaultRootComponentTmpl)
+	if err != nil {
+		t.Fatalf("newEntryPointGenerator() error = %v", err)
+	}
+	if err := g.Generate("pages/index.tsx"); err != nil {
+		t.Fatalf("Generate() error = %v", err)
+	}
+
+	// GenerateConfig はカレントディレクトリに書き出すため、テスト用の一時ディレクトリに移動する。
+	t.Chdir(t.TempDir())
+
+	if err := g.GenerateConfig(); err != nil {
+		t.Fatalf("GenerateConfig() error = %v", err)
+	}
+
+	got, err := os.ReadFile("entries.gen.json")
+	if err != nil {
+		t.Fatalf("failed to read entries.gen.json: %v", err)
+	}
+
+	// golden file 中の workdir は t.TempDir() ごとに変わる絶対パスなので、
+	// プレースホルダーを実際の workdir に置き換えてから比較する。
+	want := strings.ReplaceAll(string(wantTmpl), "{{WORKDIR}}", workdir)
+
+	if diff := cmp.Diff(want, string(got)); diff != "" {
+		t.Fatalf("(-want +got)\n%s", diff)
+	}
 }
 
 func TestGeneratePropsTypeDef(t *testing.T) {
@@ -257,10 +346,23 @@ func TestPropsTypeDefGeneratorGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read dir: %v", err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("got %d files in %s, want 1", len(entries), dir)
+	if len(entries) != 1 || entries[0].Name() != "types.dev.gen.d.ts" {
+		t.Fatalf("dir entries = %v, want exactly [types.dev.gen.d.ts]", entries)
 	}
-	if got, want := entries[0].Name(), "types.dev.gen.d.ts"; got != want {
-		t.Fatalf("got filename %q, want %q", got, want)
+
+	got, err := os.ReadFile(filepath.Join(dir, "types.dev.gen.d.ts"))
+	if err != nil {
+		t.Fatalf("failed to read generated file: %v", err)
+	}
+
+	// SimpleProps に対する出力は TestGeneratePropsTypeDef の "simple struct" ケースと同一のため、
+	// その golden file を再利用する。
+	want, err := os.ReadFile(filepath.Join("testdata", "generate_props_type_def", "01_simple_struct.d.ts"))
+	if err != nil {
+		t.Fatalf("failed to read want file: %v", err)
+	}
+
+	if diff := cmp.Diff(string(want), string(got)); diff != "" {
+		t.Fatalf("(-want +got)\n%s", diff)
 	}
 }
