@@ -3,6 +3,7 @@ package govite
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -81,6 +82,48 @@ func TestDecodeRequestEmptyStruct(t *testing.T) {
 	}
 	if diff := cmp.Diff(struct{}{}, got); diff != "" {
 		t.Fatalf("(-want +got)\n%s", diff)
+	}
+}
+
+func TestSetFieldValue(t *testing.T) {
+	tests := []struct {
+		name    string
+		newPtr  func() any
+		raw     string
+		wantErr bool
+		want    any
+	}{
+		{"uint", func() any { return new(uint) }, "42", false, uint(42)},
+		{"uint8", func() any { return new(uint8) }, "255", false, uint8(255)},
+		{"uint invalid", func() any { return new(uint) }, "not-a-number", true, nil},
+		{"uint negative is rejected", func() any { return new(uint) }, "-1", true, nil},
+		{"float32", func() any { return new(float32) }, "3.14", false, float32(3.14)},
+		{"float64", func() any { return new(float64) }, "2.71828", false, float64(2.71828)},
+		{"float invalid", func() any { return new(float64) }, "not-a-number", true, nil},
+		{"bool true", func() any { return new(bool) }, "true", false, true},
+		{"bool false", func() any { return new(bool) }, "false", false, false},
+		{"bool invalid", func() any { return new(bool) }, "not-a-bool", true, nil},
+		{"unsupported kind returns an error", func() any { return new([]string) }, "x", true, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ptr := tt.newPtr()
+			fv := reflect.ValueOf(ptr).Elem()
+
+			err := setFieldValue(fv, tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("setFieldValue() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+
+			got := fv.Interface()
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Fatalf("(-want +got)\n%s", diff)
+			}
+		})
 	}
 }
 
