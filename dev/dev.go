@@ -12,7 +12,9 @@ import (
 )
 
 // New は開発モードの [govite.HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
-// workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
+// workdir が存在しない場合は作成したうえで、HTML テンプレートをパースしてレンダラーを構成します。
+// 既存の workdir は削除されないため、ページの削除や EntryPoint の変更で不要になった
+// 生成済みファイルは残り続けます。
 // ルートコンポーネントのテンプレート・HTML テンプレート・デフォルトタイトル・デフォルトの lang・
 // デフォルトの文字エンコーディング・デフォルトの favicon は、それぞれ
 // [WithRootComponentTemplate]・[WithHTMLTemplate]・[WithDefaultTitle]・[WithDefaultLang]・

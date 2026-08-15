@@ -78,7 +78,11 @@ func (g *EntryPointGenerator) GenerateConfig() error {
 	entries := make(map[string]string, len(g.entryPoints))
 
 	for entryPoint := range g.entryPoints {
-		entries[entryPoint] = filepath.Join(g.workdir, entryPoint)
+		absPath, err := filepath.Abs(filepath.Join(g.workdir, entryPoint))
+		if err != nil {
+			return err
+		}
+		entries[entryPoint] = absPath
 	}
 
 	b, err := json.MarshalIndent(entries, "", "  ")

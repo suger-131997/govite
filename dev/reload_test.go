@@ -65,21 +65,14 @@ func TestReloadHandler(t *testing.T) {
 			}()
 
 			// ハンドラーが最初の SSE イベントを送出し、select で durably block するまで待つ。
-			// ここでは rec.Body を読まない — heartbeat 送出前後で同じ rec.Body を
-			// またいで2回読むと、synctest.Wait() が保証する実行順序を race detector
-			// (`go test -race`) が happens-before として認識できず、誤って data race
-			// として検出されることがある（既知の未解決issue:
-			// https://github.com/golang/go/issues/74352）。そのため「即読むケース」は
-			// 上のサブテストに任せ、このサブテストでは heartbeat 送出後に rec.Body を
-			// 一度だけ読む。
+			// rec.Body は heartbeat 送出後に一度だけ読む。送出の前後で2回読むと、
+			// race detector が synctest.Wait() の実行順序保証を happens-before として
+			// 認識できず誤検出することがある (https://github.com/golang/go/issues/74352)。
 			synctest.Wait()
 
-			// 仮想時計を heartbeat の間隔ぶん進める。time.Sleep 自体は「仮想時計が
-			// その時刻に達した」時点で返るだけで、同じ時刻に起床する他の goroutine
-			// （ここでは ticker.C を受け取る ReloadHandler 側）の実行完了までは
-			// 保証しない。synctest.Wait() を続けて呼び、ハンドラーが heartbeat を
-			// 書き込んで再び select で durably block するまで待ってから rec.Body を
-			// 読むことで、rec.Body への書き込みと読み出しの競合を防ぐ。
+			// time.Sleep は仮想時計がその時刻に達した時点で返るだけで、同じ時刻に
+			// 起床する ReloadHandler 側の実行完了までは保証しないため、続けて
+			// synctest.Wait() を呼び heartbeat の書き込み完了を待ってから rec.Body を読む。
 			time.Sleep(30 * time.Second)
 			synctest.Wait()
 

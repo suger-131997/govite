@@ -3,6 +3,8 @@ package dev
 import "path/filepath"
 
 // Option は [New] の動作をカスタマイズするオプションです。
+// WithDefault* 系のオプションは、対応する [govite.Document] のフィールド（[govite.Document.SetTitle] など）が
+// 設定されていない場合に使われるデフォルト値を変更します。
 type Option func(*config)
 
 type config struct {
@@ -78,30 +80,28 @@ func WithHTMLTemplate(tmpl string) Option {
 	}
 }
 
-// WithDefaultTitle はページタイトルが設定されていない場合に使われるデフォルトのタイトルを変更します。
+// WithDefaultTitle はデフォルトのページタイトルを変更します（デフォルトは "Title"）。
 func WithDefaultTitle(title string) Option {
 	return func(c *config) {
 		c.defaultTitle = title
 	}
 }
 
-// WithDefaultLang はページの lang（<html lang="..."> の値）が設定されていない場合に使われる
-// デフォルトの lang を変更します。
+// WithDefaultLang はデフォルトの lang（<html lang="..."> の値）を変更します（デフォルトは "ja"）。
 func WithDefaultLang(lang string) Option {
 	return func(c *config) {
 		c.defaultLang = lang
 	}
 }
 
-// WithDefaultCharset はページの文字エンコーディングが設定されていない場合に使われる
-// デフォルトの文字エンコーディングを変更します。
+// WithDefaultCharset はデフォルトの文字エンコーディングを変更します（デフォルトは "UTF-8"）。
 func WithDefaultCharset(charset string) Option {
 	return func(c *config) {
 		c.defaultCharset = charset
 	}
 }
 
-// WithDefaultFavicon はページの favicon が設定されていない場合に使われるデフォルトの favicon の URL を変更します。
+// WithDefaultFavicon はデフォルトの favicon の URL を変更します（デフォルトは "/favicon.svg"）。
 func WithDefaultFavicon(favicon string) Option {
 	return func(c *config) {
 		c.defaultFavicon = favicon
