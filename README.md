@@ -5,11 +5,12 @@ Go の `net/http` と React + Vite を統合するためのライブラリです
 - Go の HTTP ハンドラから React ページを配信
 - Go の構造体からリフレクションで TypeScript 型を自動生成
 - 型付きのプロップスを Go から React コンポーネントへ渡す
+- パスパラメータ・クエリパラメータ・リクエストヘッダーを型付きの構造体として受け取る
 - 開発時は Vite HMR、本番時は埋め込みアセットで配信
 
 ## 仕組み
 
-1. Go 側でプロップスの構造体とページハンドラを定義する
+1. Go 側で props の構造体・入力（パスパラメータ等）の構造体・ページハンドラを定義する
 2. govite がエントリポイント（TSX）と TypeScript 型定義ファイルを自動生成する
 3. Vite がフロントエンドをバンドルする（開発時: HMR、本番時: 最適化済みバンドル）
 4. プロップスは JSON にシリアライズされ、`window.APP_PROPS` として HTML に埋め込まれる
@@ -24,12 +25,14 @@ go get github.com/suger-131997/govite
 
 ### 1. ページハンドラを定義する
 
+`govite.PageHandler[Input, Props]` は入力の型 `Input` と props の型 `Props` の2つを型引数に取ります。
+`Input` を使わないページは `struct{}` を指定してください。
+
 ```go
 package page
 
 import (
     "context"
-    "net/http"
 
     "github.com/suger-131997/govite"
 )
@@ -38,14 +41,50 @@ type IndexProps struct {
     Name string `json:"name"`
 }
 
-func NewIndexHandler() *govite.PageHandler[IndexProps] {
-    return govite.NewPageHandler[IndexProps](govite.PageHandlerConfig[IndexProps]{
+func NewIndexHandler() *govite.PageHandler[struct{}, IndexProps] {
+    return govite.NewPageHandler[struct{}, IndexProps](govite.PageHandlerConfig[struct{}, IndexProps]{
         EntryPoint: "page/index.tsx",
-        HandleFunc: func(r *http.Request, render func(ctx context.Context, props IndexProps)) {
-            render(r.Context(), IndexProps{Name: "世界"})
+        HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, head *govite.Head) (IndexProps, error) {
+            return IndexProps{Name: "世界"}, nil
         },
     })
 }
+```
+
+`HandleFunc` は `(props, error)` を返します。`error` を返した場合、props は無視され
+`500 Internal Server Error` が返ります（DB アクセス失敗など復帰できないエラー用です）。
+`res.SetStatusCode(http.StatusNotFound)` のような意図した非 200 応答は `error` ではなく
+`res`（[Response](#response--head)）で表現します。
+
+#### パスパラメータ・クエリパラメータ・リクエストヘッダーを受け取る
+
+`Input` の構造体フィールドに `path`/`query`/`header` タグを付けると、リクエストから該当する値が
+自動的にデコードされます（1フィールドにつきタグは1つだけ指定してください。複数指定すると
+ルーティング登録時に panic します）。対応する値が存在しないフィールドはゼロ値のままになり、
+値が存在するのに型へ変換できない場合（例: `path:"id"` に非数値が来た場合）は
+`400 Bad Request` が返り、`HandleFunc` は呼ばれません。
+
+```go
+type UserProps struct {
+    ID string `json:"id"`
+}
+
+type UserInput struct {
+    ID string `path:"id"`
+}
+
+func NewUserHandler() *govite.PageHandler[UserInput, UserProps] {
+    return govite.NewPageHandler[UserInput, UserProps](govite.PageHandlerConfig[UserInput, UserProps]{
+        EntryPoint: "page/user.tsx",
+        HandleFunc: func(ctx context.Context, in UserInput, res *govite.Response, head *govite.Head) (UserProps, error) {
+            return UserProps{ID: in.ID}, nil
+        },
+    })
+}
+```
+
+```go
+mux.HandleFunc("/users/{id}", hf.Handler(page.NewUserHandler()))
 ```
 
 ### 2. React コンポーネントを書く
@@ -63,45 +102,41 @@ export default function IndexPage({ name }: IndexProps) {
 
 ### 3. 開発用エントリポイントを作成する
 
-開発用の `main.go` では `govite.NewDev()` で開発モード設定を作成し、エントリポイント生成・レンダラー・ライブリロードを統一的に扱います。
+`govite.Dev` で開発モードの `HandlerFactory` を作成します。`HandlerFactory.Handler` にページハンドラを
+渡すと `net/http.HandlerFunc` が得られます。
 
 ```go
 package main
 
 import (
-    "context"
     "log"
     "net/http"
+    "os"
+
+    "yourmodule/page"
 
     "github.com/suger-131997/govite"
-    "yourmodule/page"
 )
 
 func main() {
-    dev, err := govite.NewDev()
+    hf, entryPointGen, propsTypeDefGen, err := govite.Dev(rootComponentTmpl, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }
-
-    ctx := context.Background()
-
-    entryPointGenerator := dev.NewEntryPointGenerator(entryPointTmpl)
-    ctx = govite.WithEntryPointGenerator(ctx, entryPointGenerator)
-
-    propsTypeGenerator := govite.NewPropsTypeDefGenerator()
-    ctx = govite.WithPropsTypeGenerator(ctx, propsTypeGenerator)
-
-    ctx, err = dev.WithRenderCreator(ctx, htmlTemplate, "My App")
-    if err != nil {
-        log.Fatal(err)
-    }
+    hf.SetOnError(func(err error) {
+        log.Printf("govite error: %v", err)
+    })
 
     mux := http.NewServeMux()
-    mux.Handle("/__govite/reload", dev.ReloadHandler())
-    mux.HandleFunc("/", page.NewIndexHandler().Handler(ctx))
+    mux.Handle("/__govite/reload", govite.DevReloadHandler())
+    mux.HandleFunc("/", hf.Handler(page.NewIndexHandler()))
 
-    entryPointGenerator.GenerateConfig()
-    propsTypeGenerator.Generate()
+    if err := entryPointGen.GenerateConfig(); err != nil {
+        log.Fatal(err)
+    }
+    if err := propsTypeDefGen.Generate(); err != nil {
+        log.Fatal(err)
+    }
 
     log.Fatal(http.ListenAndServe(":8080", mux))
 }
@@ -115,33 +150,35 @@ func main() {
 package main
 
 import (
-    "context"
     "embed"
     "io/fs"
     "log"
     "net/http"
 
-    "github.com/suger-131997/govite"
     "yourmodule/page"
+
+    "github.com/suger-131997/govite"
 )
 
 //go:embed all:dist
 var dist embed.FS
 
 func main() {
-    distFS, _ := fs.Sub(dist, "dist")
-
-    prod, err := govite.NewProd(distFS)
+    distFS, err := fs.Sub(dist, "dist")
     if err != nil {
         log.Fatal(err)
     }
 
-    ctx := context.Background()
-
-    ctx, _ = prod.WithRenderCreator(ctx, htmlTemplate, "My App")
+    hf, err := govite.Prod(distFS, htmlTemplate, "My App")
+    if err != nil {
+        log.Fatal(err)
+    }
+    hf.SetOnError(func(err error) {
+        log.Printf("govite error: %v", err)
+    })
 
     mux := http.NewServeMux()
-    mux.HandleFunc("/", page.NewIndexHandler().Handler(ctx))
+    mux.HandleFunc("/", hf.Handler(page.NewIndexHandler()))
 
     log.Fatal(http.ListenAndServe(":8080", mux))
 }
@@ -199,20 +236,47 @@ govite は開発モードで自動的にライブリロード用スクリプト�
 
 ## API リファレンス
 
-### ページタイトルの設定
+### `Response` / `Head`
 
-ハンドラ内で `govite.WithTitle` を使うと、ページごとにタイトルを変更できます。
+`HandleFunc` は `res *govite.Response` と `head *govite.Head` を受け取ります。どちらも設定しなくても構いません。
 
 ```go
-render(govite.WithTitle(r.Context(), "ページタイトル"), props)
+// HTTP レベルの応答制御
+res.SetStatusCode(http.StatusNotFound)     // デフォルトは http.StatusOK
+res.Redirect("/login", http.StatusFound)   // 呼ぶと HTML のレンダリングはスキップされる
+
+// HTML <head> のメタデータ
+head.SetTitle("ページタイトル")             // 未設定時は Dev/Prod 呼び出し時のデフォルトタイトルを使用
 ```
 
-### HTTP ステータスコードの設定
+### `Input` の `path`/`query`/`header` タグ
 
-`govite.WithStatusCode` を使うと、レスポンスのステータスコードを指定できます。
+`Input` の構造体フィールドに以下のタグを付けると、リクエストから対応する値を取得して型変換します。
+対応する `string`/`int` 系/`uint` 系/`float` 系/`bool` の型に変換できます。
 
 ```go
-render(govite.WithStatusCode(r.Context(), http.StatusNotFound), props)
+type ExampleInput struct {
+    ID       int    `path:"id"`             // net/http.Request.PathValue("id")
+    Page     int    `query:"page"`          // r.URL.Query().Get("page")
+    APIToken string `header:"Authorization"` // r.Header.Get("Authorization")
+}
+```
+
+- 1フィールドにつきタグは1つだけ指定してください。複数指定すると `HandlerFactory.Handler` の呼び出し時（= ルーティング登録時）に panic します。
+- タグの付いていないフィールドはゼロ値のままです。
+- 対応する値が存在しないフィールドもゼロ値のままです（エラーにはなりません）。
+- 値は存在するがフィールドの型に変換できない場合、`HandleFunc` は呼ばれず `400 Bad Request` が返ります。
+
+### エラー通知
+
+`HandlerFactory.SetOnError` で、ライブラリ内でエラーが発生した際（`Input` のデコード失敗、
+レンダリング失敗、レスポンス書き込み失敗）に呼ばれるコールバックを設定できます。未設定の場合、
+エラーは通知されません（アプリ側でログ収集やアラート送信をしたい場合に設定してください）。
+
+```go
+hf.SetOnError(func(err error) {
+    log.Printf("govite error: %v", err)
+})
 ```
 
 ## サンプル
@@ -266,5 +330,5 @@ make deploy \
 
 ## 要件
 
-- Go 1.26+
+- Go 1.27+
 - Node.js (npm)

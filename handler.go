@@ -63,11 +63,17 @@ func (hf *HandlerFactory) SetOnError(onError func(err error)) {
 }
 
 // Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
-// [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合は panic します。
+// [net/http.HandlerFunc] を返します。
+// レンダラーの生成に失敗した場合、または Input のフィールドに `path`/`query`/`header` タグが
+// 複数指定されている場合は panic します。
 func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Props]) http.HandlerFunc {
 	renderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
 		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
+	}
+
+	if err := validateInputTags(reflect.TypeFor[Input]()); err != nil {
+		panic(fmt.Errorf("invalid input type for %s: %w", h.entryPoint, err))
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {

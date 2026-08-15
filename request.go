@@ -7,9 +7,37 @@ import (
 	"strconv"
 )
 
+// validateInputTags は t の各フィールドが `path`/`query`/`header` タグのうちいずれか1つだけを
+// 持つことを検証します。同一フィールドに複数指定されている場合はエラーを返します。
+// タグの付いていないフィールドはエラーになりません（値を取得しないだけです）。
+func validateInputTags(t reflect.Type) error {
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+
+	for field := range t.Fields() {
+		if !field.IsExported() {
+			continue
+		}
+
+		n := 0
+		for _, key := range [...]string{"path", "query", "header"} {
+			if _, ok := field.Tag.Lookup(key); ok {
+				n++
+			}
+		}
+		if n > 1 {
+			return fmt.Errorf("govite: field %q has more than one of path/query/header tags", field.Name)
+		}
+	}
+
+	return nil
+}
+
 // decodeRequest は r のパスパラメータ・クエリパラメータ・リクエストヘッダーから
 // Input を組み立てて返します。Input のフィールドは `path`/`query`/`header` タグでそれぞれの
-// 取得元と対応するキーを指定してください（1フィールドにつきいずれか1つ）。
+// 取得元と対応するキーを指定してください（1フィールドにつきいずれか1つ。複数指定は
+// [validateInputTags] で構築時にエラーとして検出されます）。
 // タグの付いていないフィールドはゼロ値のままになります。
 // 対応する値が存在しないフィールドもゼロ値のままになりますが、値が存在するのに
 // フィールドの型に変換できない場合はエラーを返します。

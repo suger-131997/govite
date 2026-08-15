@@ -3,6 +3,7 @@ package govite
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -81,5 +82,59 @@ func TestDecodeRequestEmptyStruct(t *testing.T) {
 	}
 	if diff := cmp.Diff(struct{}{}, got); diff != "" {
 		t.Fatalf("(-want +got)\n%s", diff)
+	}
+}
+
+func TestValidateInputTags(t *testing.T) {
+	type onlyPath struct {
+		ID string `path:"id"`
+	}
+	type untagged struct {
+		Name string
+	}
+	type mixed struct {
+		ID   string `path:"id"`
+		Name string
+	}
+	type pathAndQuery struct {
+		ID string `path:"id" query:"id"`
+	}
+	type allThree struct {
+		ID string `path:"id" query:"id" header:"id"`
+	}
+
+	tests := []struct {
+		name    string
+		t       reflect.Type
+		wantErr bool
+	}{
+		{"single tag", reflect.TypeFor[onlyPath](), false},
+		{"no tag", reflect.TypeFor[untagged](), false},
+		{"mixed tagged and untagged fields", reflect.TypeFor[mixed](), false},
+		{"non-struct", reflect.TypeFor[int](), false},
+		{"empty struct", reflect.TypeFor[struct{}](), false},
+		{"path and query on the same field", reflect.TypeFor[pathAndQuery](), true},
+		{"path, query and header on the same field", reflect.TypeFor[allThree](), true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateInputTags(tt.t)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateInputTags() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDecodeRequestNonStruct(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/?value=42", nil)
+
+	got, err := decodeRequest[int](r)
+	if err != nil {
+		t.Fatalf("decodeRequest() error = %v", err)
+	}
+	if got != 0 {
+		t.Fatalf("got = %d, want 0 (non-struct Input should never be decoded)", got)
 	}
 }
