@@ -87,6 +87,8 @@ func TestPageHandlerInfo(t *testing.T) {
 
 // TestHandler は [HandlerFactory.Handler] が返す [http.HandlerFunc] の、
 // 1リクエストに対する分岐（正常系・redirect・各種エラー）をテーブル駆動で検証します。
+// あわせて「success」ケースで、HandleFunc が返した props と書き換えた Document が
+// そのまま Renderer.Render に渡されることも検証します。
 func TestHandler(t *testing.T) {
 	tests := []struct {
 		name string
@@ -107,11 +109,14 @@ func TestHandler(t *testing.T) {
 		wantRenderCalled     bool
 		wantOnErrorCalled    bool
 		wantOnErrorMsg       string
+		wantProps            any
+		wantTitle            string
 	}{
 		{
 			name:       "success",
 			renderBody: []byte("<html>ok</html>"),
 			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
+				doc.SetTitle("hi")
 				return testProps{Message: "hello"}, nil
 			},
 			wantStatus:           http.StatusOK,
@@ -119,6 +124,8 @@ func TestHandler(t *testing.T) {
 			wantBody:             "<html>ok</html>",
 			wantHandleFuncCalled: true,
 			wantRenderCalled:     true,
+			wantProps:            testProps{Message: "hello"},
+			wantTitle:            "hi",
 		},
 		{
 			name: "res.SetStatusCode changes the status code",
@@ -270,6 +277,16 @@ func TestHandler(t *testing.T) {
 					t.Errorf("onError message = %q, want %q", got, tt.wantOnErrorMsg)
 				}
 			}
+			if tt.wantProps != nil {
+				if renderer.gotProps != tt.wantProps {
+					t.Errorf("Render() got props = %v, want %v", renderer.gotProps, tt.wantProps)
+				}
+			}
+			if tt.wantTitle != "" {
+				if title, ok := renderer.gotDoc.Title(); !ok || title != tt.wantTitle {
+					t.Errorf("Render() got doc.Title() = (%q, %v), want (%q, true)", title, ok, tt.wantTitle)
+				}
+			}
 		})
 	}
 }
@@ -299,33 +316,6 @@ func TestHandlerCreateUsesPageHandlerInfo(t *testing.T) {
 	}
 	if got, want := rf.gotHandler.InputType(), h.InputType(); got != want {
 		t.Errorf("Create() got InputType() = %v, want %v", got, want)
-	}
-}
-
-// TestHandlerPassesPropsAndHeadToRenderer は HandleFunc が返した props と、
-// HandleFunc が書き換えた Document が、そのまま Renderer.Render に渡されることを検証します。
-func TestHandlerPassesPropsAndHeadToRenderer(t *testing.T) {
-	renderer := &fakeRenderer{}
-	hf := NewHandlerFactory(&fakeRendererFactory{renderer: renderer})
-
-	wantProps := testProps{Message: "hello"}
-	h := NewPageHandler(PageHandlerConfig[struct{}, testProps]{
-		HandleFunc: func(ctx context.Context, in struct{}, res *Response, doc *Document) (testProps, error) {
-			doc.SetTitle("hi")
-			return wantProps, nil
-		},
-	})
-
-	hf.Handler(h)(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
-
-	if !renderer.called {
-		t.Fatal("Renderer.Render was not called")
-	}
-	if renderer.gotProps != wantProps {
-		t.Errorf("Render() got props = %v, want %v", renderer.gotProps, wantProps)
-	}
-	if title, ok := renderer.gotDoc.Title(); !ok || title != "hi" {
-		t.Errorf("Render() got doc.Title() = (%q, %v), want (%q, true)", title, ok, "hi")
 	}
 }
 
