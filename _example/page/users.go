@@ -1,7 +1,6 @@
 package page
 
 import (
-	"log"
 	"math"
 	"net/http"
 	"strconv"
@@ -30,7 +29,7 @@ type UsersProps struct {
 func NewUsersHandler() *govite.PageHandler[UsersProps] {
 	return govite.NewPageHandler[UsersProps](govite.PageHandlerConfig[UsersProps]{
 		EntryPoint: "page/users.tsx",
-		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head, render func(props UsersProps) error) {
+		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head) (UsersProps, error) {
 			head.SetTitle("Go + Vite Demo: Users")
 
 			const defaultPageSize = 10
@@ -61,15 +60,13 @@ func NewUsersHandler() *govite.PageHandler[UsersProps] {
 				end = total
 			}
 
-			if err := render(UsersProps{
+			return UsersProps{
 				Users:       dummyUsers[start:end],
 				CurrentPage: page,
 				TotalPages:  totalPages,
 				TotalUsers:  total,
 				PageSize:    pageSize,
-			}); err != nil {
-				log.Printf("render error: %v", err)
-			}
+			}, nil
 		},
 	})
 }

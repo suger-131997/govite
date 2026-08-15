@@ -11,21 +11,20 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, res *Response, head *Head, render func(props T) error)
+	handleFunc func(r *http.Request, res *Response, head *Head) (T, error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
 type PageHandlerConfig[T any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
-	// HandleFunc はページのアプリケーションロジックです。HTTP リクエスト、[Response]、[Head]、
-	// レンダーコールバックを受け取ります。
+	// HandleFunc はページのアプリケーションロジックです。HTTP リクエスト、[Response]、[Head] を受け取り、
+	// props を返します。
 	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、head で title などの
 	// HTML メタデータを設定できます（どちらも設定しなくても構いません）。
-	// props を渡してレンダーコールバックを呼び出すと HTML 生成とレスポンス書き込みが行われます。
-	// レンダーコールバックはレンダリングに失敗した場合にエラーを返します。
-	// エラー時のレスポンスはライブラリが書き込むため、呼び出し側ではログ記録等に利用してください。
-	HandleFunc func(r *http.Request, res *Response, head *Head, render func(props T) error)
+	// 復帰できないエラーが発生した場合は error を返してください。props は無視され、
+	// ライブラリが 500 Internal Server Error を返します。
+	HandleFunc func(r *http.Request, res *Response, head *Head) (T, error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -72,32 +71,37 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 		res := newResponse()
 		head := &Head{}
 
-		h.handleFunc(r, res, head, func(props T) error {
-			if redirect, ok := res.redirect.Get(); ok {
-				w.Header().Set("Location", redirect.url)
-				w.WriteHeader(res.statusCode)
-				return nil
+		props, err := h.handleFunc(r, res, head)
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			if hf.onError != nil {
+				hf.onError(err)
 			}
+			return
+		}
 
-			b, err := renderer.Render(props, head)
-			if err != nil {
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-				if hf.onError != nil {
-					hf.onError(err)
-				}
-				return err
-			}
-
-			w.Header().Set("Content-Type", "text/html")
+		if redirect, ok := res.redirect.Get(); ok {
+			w.Header().Set("Location", redirect.url)
 			w.WriteHeader(res.statusCode)
+			return
+		}
 
-			if _, err := w.Write(b); err != nil {
-				if hf.onError != nil {
-					hf.onError(err)
-				}
-				return err
+		b, err := renderer.Render(props, head)
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			if hf.onError != nil {
+				hf.onError(err)
 			}
-			return nil
-		})
+			return
+		}
+
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(res.statusCode)
+
+		if _, err := w.Write(b); err != nil {
+			if hf.onError != nil {
+				hf.onError(err)
+			}
+		}
 	}
 }
