@@ -16,6 +16,11 @@ func TestDecodeRequest(t *testing.T) {
 		Keyword  string `query:"keyword"`
 		Auth     string `header:"Authorization"`
 		Untagged string
+		// hidden はタグが付いていても非公開（unexported）フィールドはデコード対象から
+		// スキップされることを確認するためのフィールド。reflect.Value.SetXxx は
+		// unexported フィールドに対して panic するため、field.IsExported() でのガードが
+		// 正しく機能していることの確認になる。
+		hidden string `path:"id"`
 	}
 
 	tests := []struct {
@@ -51,6 +56,14 @@ func TestDecodeRequest(t *testing.T) {
 			input{},
 			true,
 		},
+		{
+			"unexported field is skipped even when its tag matches available data",
+			func(r *http.Request) {
+				r.SetPathValue("id", "42")
+			},
+			input{ID: 42},
+			false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -66,7 +79,7 @@ func TestDecodeRequest(t *testing.T) {
 				return
 			}
 
-			if diff := cmp.Diff(tt.want, got); diff != "" {
+			if diff := cmp.Diff(tt.want, got, cmp.AllowUnexported(input{})); diff != "" {
 				t.Fatalf("(-want +got)\n%s", diff)
 			}
 		})
