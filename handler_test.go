@@ -89,6 +89,8 @@ func TestPageHandlerInfo(t *testing.T) {
 // 1リクエストに対する分岐（正常系・redirect・各種エラー）をテーブル駆動で検証します。
 // あわせて「success」ケースで、HandleFunc が返した props と書き換えた Document が
 // そのまま Renderer.Render に渡されることも検証します。
+// また全ケース共通で、RendererFactory.Create に渡される PageHandlerInfo が
+// PageHandler 自身の EntryPoint/PropsType/InputType と一致することも検証します。
 func TestHandler(t *testing.T) {
 	tests := []struct {
 		name string
@@ -210,7 +212,8 @@ func TestHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			renderer := &fakeRenderer{body: tt.renderBody, renderErr: tt.renderErr}
-			hf := NewHandlerFactory(&fakeRendererFactory{renderer: renderer})
+			rf := &fakeRendererFactory{renderer: renderer}
+			hf := NewHandlerFactory(rf)
 
 			var onErrCalled bool
 			var onErrErr error
@@ -223,12 +226,26 @@ func TestHandler(t *testing.T) {
 
 			var handleFuncCalled bool
 			h := NewPageHandler(PageHandlerConfig[testInput, testProps]{
+				EntryPoint: "page/index.tsx",
 				HandleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 					handleFuncCalled = true
 					return tt.handleFunc(ctx, in, res, doc)
 				},
 			})
 			handlerFunc := hf.Handler(h)
+
+			if rf.gotHandler == nil {
+				t.Fatal("RendererFactory.Create was not called")
+			}
+			if got, want := rf.gotHandler.EntryPoint(), h.EntryPoint(); got != want {
+				t.Errorf("Create() got EntryPoint() = %q, want %q", got, want)
+			}
+			if got, want := rf.gotHandler.PropsType(), h.PropsType(); got != want {
+				t.Errorf("Create() got PropsType() = %v, want %v", got, want)
+			}
+			if got, want := rf.gotHandler.InputType(), h.InputType(); got != want {
+				t.Errorf("Create() got InputType() = %v, want %v", got, want)
+			}
 
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			if tt.configureRequest != nil {
@@ -288,34 +305,6 @@ func TestHandler(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestHandlerCreateUsesPageHandlerInfo は RendererFactory.Create に渡される
-// PageHandlerInfo が PageHandler 自身の EntryPoint/PropsType/InputType と一致することを検証します。
-func TestHandlerCreateUsesPageHandlerInfo(t *testing.T) {
-	rf := &fakeRendererFactory{renderer: &fakeRenderer{}}
-	hf := NewHandlerFactory(rf)
-
-	h := NewPageHandler(PageHandlerConfig[testInput, testProps]{
-		EntryPoint: "page/index.tsx",
-		HandleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
-			return testProps{}, nil
-		},
-	})
-	hf.Handler(h)
-
-	if rf.gotHandler == nil {
-		t.Fatal("RendererFactory.Create was not called")
-	}
-	if got, want := rf.gotHandler.EntryPoint(), h.EntryPoint(); got != want {
-		t.Errorf("Create() got EntryPoint() = %q, want %q", got, want)
-	}
-	if got, want := rf.gotHandler.PropsType(), h.PropsType(); got != want {
-		t.Errorf("Create() got PropsType() = %v, want %v", got, want)
-	}
-	if got, want := rf.gotHandler.InputType(), h.InputType(); got != want {
-		t.Errorf("Create() got InputType() = %v, want %v", got, want)
 	}
 }
 
