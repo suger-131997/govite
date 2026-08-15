@@ -121,8 +121,9 @@ func (g *PropsTypeDefGenerator) RegisterPropsType(rt reflect.Type) {
 
 // Generate は登録済みのすべての props 型に対して TypeScript の型定義ファイルを、
 // [WithTypeDefDir] で指定したディレクトリ（デフォルトはカレントディレクトリ）以下に書き出します。
-// パッケージごとに types.gen.<pkg>.d.ts という名前のファイルが生成されます
-// (例: types.gen.mypkg.mysubpkg.d.ts)。既存のファイルは上書きされます。
+// パッケージごとに types.<pkg>.gen.d.ts という名前のファイルが生成されます
+// (例: types.mypkg.mysubpkg.gen.d.ts)。Props 型がモジュールのルートパッケージに定義されている場合、
+// <pkg> は空になるため types.gen.d.ts という名前になります。既存のファイルは上書きされます。
 func (g *PropsTypeDefGenerator) Generate() error {
 	grouping := make(map[string][]reflect.Type)
 
@@ -140,7 +141,11 @@ func (g *PropsTypeDefGenerator) Generate() error {
 	}
 
 	for pkgName, rts := range grouping {
-		filename := fmt.Sprintf("types.%s.gen.d.ts", strings.ReplaceAll(strings.TrimLeft(strings.TrimPrefix(pkgName, modulePath), "/"), "/", "."))
+		suffix := strings.ReplaceAll(strings.TrimLeft(strings.TrimPrefix(pkgName, modulePath), "/"), "/", ".")
+		filename := "types.gen.d.ts"
+		if suffix != "" {
+			filename = fmt.Sprintf("types.%s.gen.d.ts", suffix)
+		}
 		if err := os.WriteFile(
 			filepath.Join(g.dir, filename),
 			generatePropsTypeDef(rts),

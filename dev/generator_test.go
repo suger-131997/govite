@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/suger-131997/govite"
 )
 
 type SimpleProps struct {
@@ -333,36 +334,57 @@ func TestGeneratePropsTypeDef(t *testing.T) {
 }
 
 func TestPropsTypeDefGeneratorGenerate(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "gen", "types")
+	t.Run("props type in a subpackage uses types.<pkg>.gen.d.ts", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "gen", "types")
 
-	g := newPropsTypeDefGenerator(dir)
-	g.RegisterPropsType(reflect.TypeFor[SimpleProps]())
+		g := newPropsTypeDefGenerator(dir)
+		g.RegisterPropsType(reflect.TypeFor[SimpleProps]())
 
-	if err := g.Generate(); err != nil {
-		t.Fatalf("Generate() error = %v", err)
-	}
+		if err := g.Generate(); err != nil {
+			t.Fatalf("Generate() error = %v", err)
+		}
 
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("failed to read dir: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Name() != "types.dev.gen.d.ts" {
-		t.Fatalf("dir entries = %v, want exactly [types.dev.gen.d.ts]", entries)
-	}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("failed to read dir: %v", err)
+		}
+		if len(entries) != 1 || entries[0].Name() != "types.dev.gen.d.ts" {
+			t.Fatalf("dir entries = %v, want exactly [types.dev.gen.d.ts]", entries)
+		}
 
-	got, err := os.ReadFile(filepath.Join(dir, "types.dev.gen.d.ts"))
-	if err != nil {
-		t.Fatalf("failed to read generated file: %v", err)
-	}
+		got, err := os.ReadFile(filepath.Join(dir, "types.dev.gen.d.ts"))
+		if err != nil {
+			t.Fatalf("failed to read generated file: %v", err)
+		}
 
-	// SimpleProps に対する出力は TestGeneratePropsTypeDef の "simple struct" ケースと同一のため、
-	// その golden file を再利用する。
-	want, err := os.ReadFile(filepath.Join("testdata", "generate_props_type_def", "01_simple_struct.d.ts"))
-	if err != nil {
-		t.Fatalf("failed to read want file: %v", err)
-	}
+		// SimpleProps に対する出力は TestGeneratePropsTypeDef の "simple struct" ケースと同一のため、
+		// その golden file を再利用する。
+		want, err := os.ReadFile(filepath.Join("testdata", "generate_props_type_def", "01_simple_struct.d.ts"))
+		if err != nil {
+			t.Fatalf("failed to read want file: %v", err)
+		}
 
-	if diff := cmp.Diff(string(want), string(got)); diff != "" {
-		t.Fatalf("(-want +got)\n%s", diff)
-	}
+		if diff := cmp.Diff(string(want), string(got)); diff != "" {
+			t.Fatalf("(-want +got)\n%s", diff)
+		}
+	})
+
+	t.Run("props type in the module root package uses types.gen.d.ts", func(t *testing.T) {
+		dir := t.TempDir()
+
+		g := newPropsTypeDefGenerator(dir)
+		g.RegisterPropsType(reflect.TypeFor[govite.MetaTag]())
+
+		if err := g.Generate(); err != nil {
+			t.Fatalf("Generate() error = %v", err)
+		}
+
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("failed to read dir: %v", err)
+		}
+		if len(entries) != 1 || entries[0].Name() != "types.gen.d.ts" {
+			t.Fatalf("dir entries = %v, want exactly [types.gen.d.ts]", entries)
+		}
+	})
 }
