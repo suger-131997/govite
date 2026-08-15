@@ -50,10 +50,17 @@ func (h *PageHandler[Input, Props]) PropsType() reflect.Type {
 
 // HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
 // [net/http.HandlerFunc] を構築します。
-// 開発モードでは [Dev]、本番モードでは [Prod] で生成します。
+// 開発モードでは [github.com/suger-131997/govite/dev.New]、本番モードでは [New] で生成します。
 type HandlerFactory struct {
 	rendererFactory RendererFactory
 	onError         func(err error)
+}
+
+// NewHandlerFactory は rendererFactory を使う [HandlerFactory] を生成します。
+// [github.com/suger-131997/govite/dev] のように、独自の [RendererFactory] を実装する
+// パッケージから利用することを想定しています。
+func NewHandlerFactory(rendererFactory RendererFactory) *HandlerFactory {
+	return &HandlerFactory{rendererFactory: rendererFactory}
 }
 
 // SetOnError はライブラリ内でエラーが発生した際に呼び出されるコールバックを設定します。
@@ -67,7 +74,7 @@ func (hf *HandlerFactory) SetOnError(onError func(err error)) {
 // レンダラーの生成に失敗した場合、または Input のフィールドに `path`/`query`/`header` タグが
 // 複数指定されている場合は panic します。
 func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Props]) http.HandlerFunc {
-	renderer, err := hf.rendererFactory.Create(h)
+	pageRenderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
 		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
 	}
@@ -104,7 +111,7 @@ func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Pr
 			return
 		}
 
-		b, err := renderer.Render(props, head)
+		b, err := pageRenderer.Render(props, head)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			if hf.onError != nil {

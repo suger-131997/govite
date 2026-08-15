@@ -1,4 +1,4 @@
-package govite
+package dev
 
 import (
 	"os"

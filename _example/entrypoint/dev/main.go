@@ -9,7 +9,7 @@ import (
 
 	"app"
 
-	"github.com/suger-131997/govite"
+	"github.com/suger-131997/govite/dev"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 	)
 	flag.Parse()
 
-	hf, entryPointGen, propsTypeDefGen, err := govite.Dev(rootComponentTmpl, htmlTemplate, "Go + Vite Demo")
+	hf, entryPointGen, propsTypeDefGen, err := dev.New(rootComponentTmpl, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	mux.Handle("/__govite/reload", govite.DevReloadHandler())
+	mux.Handle("/__govite/reload", dev.ReloadHandler())
 	mux.Handle("/assets/", http.FileServerFS(os.DirFS(".")))
 
 	if err := entryPointGen.GenerateConfig(); err != nil {

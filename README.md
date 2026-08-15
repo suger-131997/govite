@@ -102,7 +102,8 @@ export default function IndexPage({ name }: IndexProps) {
 
 ### 3. 開発用エントリポイントを作成する
 
-`govite.Dev` で開発モードの `HandlerFactory` を作成します。`HandlerFactory.Handler` にページハンドラを
+開発モード向けの機能は `github.com/suger-131997/govite/dev` パッケージにまとまっています。
+`dev.New` で開発モードの `HandlerFactory` を作成します。`HandlerFactory.Handler` にページハンドラを
 渡すと `net/http.HandlerFunc` が得られます。
 
 ```go
@@ -115,11 +116,11 @@ import (
 
     "yourmodule/page"
 
-    "github.com/suger-131997/govite"
+    "github.com/suger-131997/govite/dev"
 )
 
 func main() {
-    hf, entryPointGen, propsTypeDefGen, err := govite.Dev(rootComponentTmpl, htmlTemplate, "My App")
+    hf, entryPointGen, propsTypeDefGen, err := dev.New(rootComponentTmpl, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }
@@ -128,7 +129,7 @@ func main() {
     })
 
     mux := http.NewServeMux()
-    mux.Handle("/__govite/reload", govite.DevReloadHandler())
+    mux.Handle("/__govite/reload", dev.ReloadHandler())
     mux.HandleFunc("/", hf.Handler(page.NewIndexHandler()))
 
     if err := entryPointGen.GenerateConfig(); err != nil {
@@ -144,7 +145,9 @@ func main() {
 
 ### 4. 本番用エントリポイントを作成する
 
-本番用の `main.go` では、Vite のビルド成果物を埋め込み (`//go:embed`) で読み込みます。
+本番モード向けの機能は `govite` パッケージ自体にあります（`govite.New`）。開発専用の機能だけが
+`github.com/suger-131997/govite/dev` に分かれている構成です。本番用の `main.go` では、
+Vite のビルド成果物を埋め込み (`//go:embed`) で読み込みます。
 
 ```go
 package main
@@ -169,7 +172,7 @@ func main() {
         log.Fatal(err)
     }
 
-    hf, err := govite.Prod(distFS, htmlTemplate, "My App")
+    hf, err := govite.New(distFS, htmlTemplate, "My App")
     if err != nil {
         log.Fatal(err)
     }
@@ -246,7 +249,7 @@ res.SetStatusCode(http.StatusNotFound)     // デフォルトは http.StatusOK
 res.Redirect("/login", http.StatusFound)   // 呼ぶと HTML のレンダリングはスキップされる
 
 // HTML <head> のメタデータ
-head.SetTitle("ページタイトル")             // 未設定時は Dev/Prod 呼び出し時のデフォルトタイトルを使用
+head.SetTitle("ページタイトル")             // 未設定時は dev.New/govite.New 呼び出し時のデフォルトタイトルを使用
 ```
 
 ### `Input` の `path`/`query`/`header` タグ

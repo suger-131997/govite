@@ -21,7 +21,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	hf, err := govite.Prod(distFS, htmlTemplate, "Go + Vite Demo")
+	hf, err := govite.New(distFS, htmlTemplate, "Go + Vite Demo")
 	if err != nil {
 		log.Fatal(err)
 	}

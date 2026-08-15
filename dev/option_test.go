@@ -1,4 +1,4 @@
-package govite
+package dev
 
 import (
 	"testing"
@@ -6,16 +6,16 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-func TestDevOption(t *testing.T) {
+func TestOption(t *testing.T) {
 	tests := []struct {
 		name string
-		opts []DevOption
-		want devConfig
+		opts []Option
+		want config
 	}{
 		{
 			"defaults",
 			nil,
-			devConfig{
+			config{
 				workdirBase: "tmp",
 				viteServer:  "http://localhost:5173",
 				reloadPath:  "/__govite/reload",
@@ -23,8 +23,8 @@ func TestDevOption(t *testing.T) {
 		},
 		{
 			"WithWorkdir",
-			[]DevOption{WithWorkdir("build")},
-			devConfig{
+			[]Option{WithWorkdir("build")},
+			config{
 				workdirBase: "build",
 				viteServer:  "http://localhost:5173",
 				reloadPath:  "/__govite/reload",
@@ -32,8 +32,8 @@ func TestDevOption(t *testing.T) {
 		},
 		{
 			"WithWorkdir nested",
-			[]DevOption{WithWorkdir("out/dev")},
-			devConfig{
+			[]Option{WithWorkdir("out/dev")},
+			config{
 				workdirBase: "out/dev",
 				viteServer:  "http://localhost:5173",
 				reloadPath:  "/__govite/reload",
@@ -41,8 +41,8 @@ func TestDevOption(t *testing.T) {
 		},
 		{
 			"WithViteServer",
-			[]DevOption{WithViteServer("http://localhost:3000")},
-			devConfig{
+			[]Option{WithViteServer("http://localhost:3000")},
+			config{
 				workdirBase: "tmp",
 				viteServer:  "http://localhost:3000",
 				reloadPath:  "/__govite/reload",
@@ -50,8 +50,8 @@ func TestDevOption(t *testing.T) {
 		},
 		{
 			"WithReloadPath",
-			[]DevOption{WithReloadPath("/reload")},
-			devConfig{
+			[]Option{WithReloadPath("/reload")},
+			config{
 				workdirBase: "tmp",
 				viteServer:  "http://localhost:5173",
 				reloadPath:  "/reload",
@@ -59,12 +59,12 @@ func TestDevOption(t *testing.T) {
 		},
 		{
 			"all options",
-			[]DevOption{
+			[]Option{
 				WithWorkdir("build"),
 				WithViteServer("http://192.168.1.10:5173"),
 				WithReloadPath("/__custom/reload"),
 			},
-			devConfig{
+			config{
 				workdirBase: "build",
 				viteServer:  "http://192.168.1.10:5173",
 				reloadPath:  "/__custom/reload",
@@ -74,7 +74,7 @@ func TestDevOption(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := &devConfig{
+			cfg := &config{
 				workdirBase: "tmp",
 				viteServer:  "http://localhost:5173",
 				reloadPath:  "/__govite/reload",
@@ -83,7 +83,7 @@ func TestDevOption(t *testing.T) {
 				opt(cfg)
 			}
 
-			if diff := cmp.Diff(tt.want, *cfg, cmp.AllowUnexported(devConfig{})); diff != "" {
+			if diff := cmp.Diff(tt.want, *cfg, cmp.AllowUnexported(config{})); diff != "" {
 				t.Fatalf("(-want +got)\n%s", diff)
 			}
 		})

@@ -13,7 +13,8 @@
 //
 // # 使い方
 //
-// 開発モードでは [Dev]、本番モードでは [Prod] で [HandlerFactory] を作成します。
+// 開発モードでは [github.com/suger-131997/govite/dev.New]、本番モードでは [New] で
+// [HandlerFactory] を作成します。
 // [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Handler] で
 // [net/http.HandlerFunc] を取得してください。
 //
