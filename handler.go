@@ -1,6 +1,7 @@
 package govite
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -11,20 +12,20 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, res *Response, head *Head) (T, error)
+	handleFunc func(ctx context.Context, r *http.Request, res *Response, head *Head) (T, error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
 type PageHandlerConfig[T any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
-	// HandleFunc はページのアプリケーションロジックです。HTTP リクエスト、[Response]、[Head] を受け取り、
+	// HandleFunc はページのアプリケーションロジックです。ctx、HTTP リクエスト、[Response]、[Head] を受け取り、
 	// props を返します。
 	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、head で title などの
 	// HTML メタデータを設定できます（どちらも設定しなくても構いません）。
 	// 復帰できないエラーが発生した場合は error を返してください。props は無視され、
 	// ライブラリが 500 Internal Server Error を返します。
-	HandleFunc func(r *http.Request, res *Response, head *Head) (T, error)
+	HandleFunc func(ctx context.Context, r *http.Request, res *Response, head *Head) (T, error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -71,7 +72,7 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 		res := newResponse()
 		head := &Head{}
 
-		props, err := h.handleFunc(r, res, head)
+		props, err := h.handleFunc(r.Context(), r, res, head)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			if hf.onError != nil {

@@ -1,6 +1,7 @@
 package page
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -33,7 +34,7 @@ type IndexProps struct {
 func NewIndexHandler() *govite.PageHandler[IndexProps] {
 	return govite.NewPageHandler[IndexProps](govite.PageHandlerConfig[IndexProps]{
 		EntryPoint: "page/index.tsx",
-		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head) (IndexProps, error) {
+		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (IndexProps, error) {
 			website := "https://github.com/example/govite"
 			return IndexProps{
 				Name:     "Alice",

@@ -1,6 +1,7 @@
 package page
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -15,7 +16,7 @@ type UserDetailProps struct {
 func NewUserHandler() *govite.PageHandler[UserDetailProps] {
 	return govite.NewPageHandler[UserDetailProps](govite.PageHandlerConfig[UserDetailProps]{
 		EntryPoint: "page/user.tsx",
-		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head) (UserDetailProps, error) {
+		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (UserDetailProps, error) {
 			id, err := strconv.Atoi(r.PathValue("id"))
 			if err != nil {
 				res.SetStatusCode(http.StatusNotFound)

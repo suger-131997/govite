@@ -1,6 +1,7 @@
 package page
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"strconv"
@@ -29,7 +30,7 @@ type UsersProps struct {
 func NewUsersHandler() *govite.PageHandler[UsersProps] {
 	return govite.NewPageHandler[UsersProps](govite.PageHandlerConfig[UsersProps]{
 		EntryPoint: "page/users.tsx",
-		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head) (UsersProps, error) {
+		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (UsersProps, error) {
 			head.SetTitle("Go + Vite Demo: Users")
 
 			const defaultPageSize = 10
