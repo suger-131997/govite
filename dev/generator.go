@@ -46,8 +46,6 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 		return errors.New("entry point already exists")
 	}
 
-	g.entryPoints[entryPoint] = struct{}{}
-
 	outputPath := filepath.Join(g.workdir, entryPoint)
 
 	err := os.MkdirAll(filepath.Dir(outputPath), os.ModePerm)
@@ -67,6 +65,8 @@ func (g *EntryPointGenerator) Generate(entryPoint string) error {
 	if err != nil {
 		return err
 	}
+
+	g.entryPoints[entryPoint] = struct{}{}
 
 	return nil
 }
