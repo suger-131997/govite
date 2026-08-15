@@ -7,43 +7,45 @@ import (
 	"reflect"
 )
 
-// PageHandler は props の型 T をパラメーターとするジェネリックな HTTP ページハンドラーです。
+// PageHandler は入力の型 Input、props の型 Props をパラメーターとするジェネリックな HTTP ページハンドラーです。
 // リクエスト処理をユーザーが提供する関数に委譲し、[HandlerFactory.Handler] によって
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
-type PageHandler[T any] struct {
+type PageHandler[Input any, Props any] struct {
 	entryPoint string
-	handleFunc func(ctx context.Context, r *http.Request, res *Response, head *Head) (T, error)
+	handleFunc func(ctx context.Context, in Input, res *Response, head *Head) (Props, error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
-type PageHandlerConfig[T any] struct {
+type PageHandlerConfig[Input any, Props any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
-	// HandleFunc はページのアプリケーションロジックです。ctx、HTTP リクエスト、[Response]、[Head] を受け取り、
+	// HandleFunc はページのアプリケーションロジックです。ctx、Input、[Response]、[Head] を受け取り、
 	// props を返します。
+	// Input はリクエストから `path`/`query`/`header` タグに従ってデコードされたパスパラメータ・
+	// クエリパラメータ・リクエストヘッダーです。使わない場合は struct{} を指定してください。
 	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、head で title などの
 	// HTML メタデータを設定できます（どちらも設定しなくても構いません）。
 	// 復帰できないエラーが発生した場合は error を返してください。props は無視され、
 	// ライブラリが 500 Internal Server Error を返します。
-	HandleFunc func(ctx context.Context, r *http.Request, res *Response, head *Head) (T, error)
+	HandleFunc func(ctx context.Context, in Input, res *Response, head *Head) (Props, error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
-func NewPageHandler[T any](config PageHandlerConfig[T]) *PageHandler[T] {
-	return &PageHandler[T]{
+func NewPageHandler[Input any, Props any](config PageHandlerConfig[Input, Props]) *PageHandler[Input, Props] {
+	return &PageHandler[Input, Props]{
 		entryPoint: config.EntryPoint,
 		handleFunc: config.HandleFunc,
 	}
 }
 
 // EntryPoint はこのハンドラーに関連付けられた Vite のエントリーポイントパスを返します。
-func (h *PageHandler[T]) EntryPoint() string {
+func (h *PageHandler[Input, Props]) EntryPoint() string {
 	return h.entryPoint
 }
 
-// PropsType は props の型 T に対応する [reflect.Type] を返します。
-func (h *PageHandler[T]) PropsType() reflect.Type {
-	return reflect.TypeFor[T]()
+// PropsType は props の型 Props に対応する [reflect.Type] を返します。
+func (h *PageHandler[Input, Props]) PropsType() reflect.Type {
+	return reflect.TypeFor[Props]()
 }
 
 // HandlerFactory は [RendererFactory] を使って [PageHandler] ごとのレンダラーを生成し、
@@ -62,17 +64,26 @@ func (hf *HandlerFactory) SetOnError(onError func(err error)) {
 
 // Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
 // [net/http.HandlerFunc] を返します。レンダラーの生成に失敗した場合は panic します。
-func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
+func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Props]) http.HandlerFunc {
 	renderer, err := hf.rendererFactory.Create(h)
 	if err != nil {
 		panic(fmt.Errorf("failed to create renderer for %s: %w", h.entryPoint, err))
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
+		in, err := decodeRequest[Input](r)
+		if err != nil {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			if hf.onError != nil {
+				hf.onError(err)
+			}
+			return
+		}
+
 		res := newResponse()
 		head := &Head{}
 
-		props, err := h.handleFunc(r.Context(), r, res, head)
+		props, err := h.handleFunc(r.Context(), in, res, head)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			if hf.onError != nil {

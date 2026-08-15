@@ -28,6 +28,7 @@ func NewRouter(hf *govite.HandlerFactory, fsHandler http.Handler) (*http.ServeMu
 					return
 				}
 
+				r.SetPathValue("path", r.URL.Path)
 				notFoundHandler(w, r)
 			}
 		}())

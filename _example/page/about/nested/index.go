@@ -2,7 +2,6 @@ package nested
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/suger-131997/govite"
 )
@@ -11,10 +10,10 @@ type IndexProps struct {
 	Message string `json:"message"`
 }
 
-func NewIndexHandler() *govite.PageHandler[IndexProps] {
-	return govite.NewPageHandler[IndexProps](govite.PageHandlerConfig[IndexProps]{
+func NewIndexHandler() *govite.PageHandler[struct{}, IndexProps] {
+	return govite.NewPageHandler[struct{}, IndexProps](govite.PageHandlerConfig[struct{}, IndexProps]{
 		EntryPoint: "page/about/nested/index.tsx",
-		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (IndexProps, error) {
+		HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, head *govite.Head) (IndexProps, error) {
 			head.SetTitle("Go + Vite Demo: Nested Nested About")
 			return IndexProps{
 				Message: "これは About / Nested のさらに深いページです。",

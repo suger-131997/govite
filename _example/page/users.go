@@ -3,8 +3,6 @@ package page
 import (
 	"context"
 	"math"
-	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/suger-131997/govite"
@@ -27,26 +25,30 @@ type UsersProps struct {
 	PageSize    int    `json:"pageSize"`
 }
 
-func NewUsersHandler() *govite.PageHandler[UsersProps] {
-	return govite.NewPageHandler[UsersProps](govite.PageHandlerConfig[UsersProps]{
+type UsersInput struct {
+	Page     int `query:"page"`
+	PageSize int `query:"pageSize"`
+}
+
+func NewUsersHandler() *govite.PageHandler[UsersInput, UsersProps] {
+	return govite.NewPageHandler[UsersInput, UsersProps](govite.PageHandlerConfig[UsersInput, UsersProps]{
 		EntryPoint: "page/users.tsx",
-		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (UsersProps, error) {
+		HandleFunc: func(ctx context.Context, in UsersInput, res *govite.Response, head *govite.Head) (UsersProps, error) {
 			head.SetTitle("Go + Vite Demo: Users")
 
 			const defaultPageSize = 10
 
-			page := 1
-			if p := r.URL.Query().Get("page"); p != "" {
-				if n, err := strconv.Atoi(p); err == nil && n > 0 {
-					page = n
-				}
+			// クエリの値が未指定・不正値（範囲外）の場合はデフォルト値にフォールバックする。
+			// 数値として解釈できない値（例: page=abc）はデコードの時点でエラーとなり、
+			// このハンドラーは呼ばれず 400 Bad Request が返る。
+			page := in.Page
+			if page <= 0 {
+				page = 1
 			}
 
-			pageSize := defaultPageSize
-			if s := r.URL.Query().Get("pageSize"); s != "" {
-				if n, err := strconv.Atoi(s); err == nil && n > 0 && n <= 50 {
-					pageSize = n
-				}
+			pageSize := in.PageSize
+			if pageSize <= 0 || pageSize > 50 {
+				pageSize = defaultPageSize
 			}
 
 			total := len(dummyUsers)

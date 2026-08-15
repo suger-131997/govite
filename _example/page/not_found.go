@@ -11,12 +11,16 @@ type NotFoundProps struct {
 	Path string `json:"path"`
 }
 
-func NewNotFoundHandler() *govite.PageHandler[NotFoundProps] {
-	return govite.NewPageHandler[NotFoundProps](govite.PageHandlerConfig[NotFoundProps]{
+type NotFoundInput struct {
+	Path string `path:"path"`
+}
+
+func NewNotFoundHandler() *govite.PageHandler[NotFoundInput, NotFoundProps] {
+	return govite.NewPageHandler[NotFoundInput, NotFoundProps](govite.PageHandlerConfig[NotFoundInput, NotFoundProps]{
 		EntryPoint: "page/not_found.tsx",
-		HandleFunc: func(ctx context.Context, r *http.Request, res *govite.Response, head *govite.Head) (NotFoundProps, error) {
+		HandleFunc: func(ctx context.Context, in NotFoundInput, res *govite.Response, head *govite.Head) (NotFoundProps, error) {
 			res.SetStatusCode(http.StatusNotFound)
-			return NotFoundProps{Path: r.URL.Path}, nil
+			return NotFoundProps{Path: in.Path}, nil
 		},
 	})
 }
