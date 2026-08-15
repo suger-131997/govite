@@ -51,6 +51,13 @@ func (h *PageHandler[T]) PropsType() reflect.Type {
 // 開発モードでは [Dev]、本番モードでは [Prod] で生成します。
 type HandlerFactory struct {
 	rendererFactory RendererFactory
+	onError         func(err error)
+}
+
+// SetOnError はライブラリ内でエラーが発生した際に呼び出されるコールバックを設定します。
+// 設定しない場合、エラーは通知されません。
+func (hf *HandlerFactory) SetOnError(onError func(err error)) {
+	hf.onError = onError
 }
 
 // Handler は [PageHandler] に対応するレンダラーを生成し、リクエストを処理する
@@ -75,13 +82,21 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 			b, err := renderer.Render(props, head)
 			if err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				if hf.onError != nil {
+					hf.onError(err)
+				}
 				return err
 			}
 
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(res.statusCode)
 
-			_, _ = w.Write(b)
+			if _, err := w.Write(b); err != nil {
+				if hf.onError != nil {
+					hf.onError(err)
+				}
+				return err
+			}
 			return nil
 		})
 	}

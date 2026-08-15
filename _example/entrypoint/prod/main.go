@@ -25,6 +25,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	hf.SetOnError(func(err error) {
+		log.Printf("govite error: %v", err)
+	})
 
 	mux, err := app.NewRouter(hf, http.FileServerFS(distFS))
 	if err != nil {
