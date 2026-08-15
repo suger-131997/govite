@@ -13,16 +13,11 @@ import (
 
 // New は開発モードの [govite.HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
 // workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
-func New(
-	rootComponentTmpl string,
-	htmlTemplate, defaultTitle string,
-	opts ...Option,
-) (*govite.HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
-	cfg := &config{
-		workdirBase: "tmp",
-		viteServer:  "http://localhost:5173",
-		reloadPath:  "/__govite/reload",
-	}
+// ルートコンポーネントのテンプレート・HTML テンプレート・デフォルトタイトルは、
+// それぞれ [WithRootComponentTemplate]・[WithHTMLTemplate]・[WithDefaultTitle] で変更しない限り
+// デフォルト値が使われます。
+func New(opts ...Option) (*govite.HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
+	cfg := newConfig()
 	for _, opt := range opts {
 		opt(cfg)
 	}
@@ -31,12 +26,12 @@ func New(
 		return nil, nil, nil, fmt.Errorf("failed to create workdir: %w", err)
 	}
 
-	tmpl, err := template.New("index").Parse(htmlTemplate)
+	tmpl, err := template.New("index").Parse(cfg.htmlTemplate)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	entryPointGen, err := newEntryPointGenerator(cfg.workdir(), rootComponentTmpl)
+	entryPointGen, err := newEntryPointGenerator(cfg.workdir(), cfg.rootComponentTmpl)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -47,7 +42,7 @@ func New(
 		entryPointGenerator:   entryPointGen,
 		propsTypeDefGenerator: propsTypeDefGen,
 		htmlTemplate:          tmpl,
-		defaultTitle:          defaultTitle,
+		defaultTitle:          cfg.defaultTitle,
 		viteServer:            cfg.viteServer,
 		workdir:               cfg.workdir(),
 		reloadPath:            cfg.reloadPath,

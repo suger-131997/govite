@@ -6,9 +6,24 @@ import "path/filepath"
 type Option func(*config)
 
 type config struct {
-	workdirBase string
-	viteServer  string
-	reloadPath  string
+	workdirBase       string
+	viteServer        string
+	reloadPath        string
+	rootComponentTmpl string
+	htmlTemplate      string
+	defaultTitle      string
+}
+
+// newConfig はデフォルト値を詰めた config を返します。
+func newConfig() *config {
+	return &config{
+		workdirBase:       "tmp",
+		viteServer:        "http://localhost:5173",
+		reloadPath:        "/__govite/reload",
+		rootComponentTmpl: defaultRootComponentTmpl,
+		htmlTemplate:      defaultHTMLTemplate,
+		defaultTitle:      defaultPageTitle,
+	}
 }
 
 func (c *config) workdir() string {
@@ -39,3 +54,67 @@ func WithReloadPath(path string) Option {
 		c.reloadPath = path
 	}
 }
+
+// WithRootComponentTemplate はエントリーポイントのルートコンポーネントを生成する際の
+// テンプレートを変更します。デフォルトは React 用のテンプレートです。
+func WithRootComponentTemplate(tmpl string) Option {
+	return func(c *config) {
+		c.rootComponentTmpl = tmpl
+	}
+}
+
+// WithHTMLTemplate はページをレンダリングする際の HTML テンプレートを変更します。
+func WithHTMLTemplate(tmpl string) Option {
+	return func(c *config) {
+		c.htmlTemplate = tmpl
+	}
+}
+
+// WithDefaultTitle はページタイトルが設定されていない場合に使われるデフォルトのタイトルを変更します。
+func WithDefaultTitle(title string) Option {
+	return func(c *config) {
+		c.defaultTitle = title
+	}
+}
+
+const defaultPageTitle = "Title"
+
+const defaultRootComponentTmpl = `
+import { StrictMode } from "react";
+import { createRoot } from 'react-dom/client'
+import App from '~/{{ .EntryPoint }}'
+import '~/global.css'
+
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App {...(window.APP_PROPS || {})}/>
+  </StrictMode>
+)
+`
+
+const defaultHTMLTemplate = `
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .Title }}</title>
+	<script>window.APP_PROPS={{ .AppProps }};</script>
+    <script type="module">
+        import RefreshRuntime from '{{ .ViteServer }}/@react-refresh'
+        RefreshRuntime.injectIntoGlobalHook(window)
+        window.$RefreshReg$ = () => {}
+        window.$RefreshSig$ = () => (type) => type
+        window.__vite_plugin_react_preamble_installed__ = true
+    </script>
+    <script type="module" src="{{ .ViteServer }}/@vite/client"></script>
+    <script type="module" src="{{ .ViteServer }}/{{ .Workdir }}/{{ .EntryPoint }}"></script>
+</head>
+<body>
+    <div id="root"></div>
+    {{ .ReloadScript }}
+</body>
+</html>
+`

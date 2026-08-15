@@ -21,7 +21,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	hf, err := govite.New(distFS, htmlTemplate, "Go + Vite Demo")
+	hf, err := govite.New(distFS, govite.WithDefaultTitle("Go + Vite Demo"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -48,28 +48,3 @@ func main() {
 
 	log.Fatal(server.ListenAndServe())
 }
-
-const htmlTemplate = `
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ .Title }}</title>
-	<script>window.APP_PROPS={{ .AppProps }};</script>
-    {{- if .StyleSheets }}
-	{{ .StyleSheets }}
-	{{- end }}
-	{{- if .Modules }}
-	{{ .Modules }}
-	{{- end }}
-	{{- if .PreloadModules }}
-	{{ .PreloadModules }}
-	{{- end }}
-</head>
-<body>
-    <div id="root"></div>
-</body>
-</html>
-`

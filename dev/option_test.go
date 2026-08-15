@@ -15,47 +15,42 @@ func TestOption(t *testing.T) {
 		{
 			"defaults",
 			nil,
-			config{
-				workdirBase: "tmp",
-				viteServer:  "http://localhost:5173",
-				reloadPath:  "/__govite/reload",
-			},
+			*newConfig(),
 		},
 		{
 			"WithWorkdir",
 			[]Option{WithWorkdir("build")},
-			config{
-				workdirBase: "build",
-				viteServer:  "http://localhost:5173",
-				reloadPath:  "/__govite/reload",
-			},
+			withConfig(func(c *config) { c.workdirBase = "build" }),
 		},
 		{
 			"WithWorkdir nested",
 			[]Option{WithWorkdir("out/dev")},
-			config{
-				workdirBase: "out/dev",
-				viteServer:  "http://localhost:5173",
-				reloadPath:  "/__govite/reload",
-			},
+			withConfig(func(c *config) { c.workdirBase = "out/dev" }),
 		},
 		{
 			"WithViteServer",
 			[]Option{WithViteServer("http://localhost:3000")},
-			config{
-				workdirBase: "tmp",
-				viteServer:  "http://localhost:3000",
-				reloadPath:  "/__govite/reload",
-			},
+			withConfig(func(c *config) { c.viteServer = "http://localhost:3000" }),
 		},
 		{
 			"WithReloadPath",
 			[]Option{WithReloadPath("/reload")},
-			config{
-				workdirBase: "tmp",
-				viteServer:  "http://localhost:5173",
-				reloadPath:  "/reload",
-			},
+			withConfig(func(c *config) { c.reloadPath = "/reload" }),
+		},
+		{
+			"WithRootComponentTemplate",
+			[]Option{WithRootComponentTemplate("<App/>")},
+			withConfig(func(c *config) { c.rootComponentTmpl = "<App/>" }),
+		},
+		{
+			"WithHTMLTemplate",
+			[]Option{WithHTMLTemplate("<html></html>")},
+			withConfig(func(c *config) { c.htmlTemplate = "<html></html>" }),
+		},
+		{
+			"WithDefaultTitle",
+			[]Option{WithDefaultTitle("My App")},
+			withConfig(func(c *config) { c.defaultTitle = "My App" }),
 		},
 		{
 			"all options",
@@ -63,22 +58,24 @@ func TestOption(t *testing.T) {
 				WithWorkdir("build"),
 				WithViteServer("http://192.168.1.10:5173"),
 				WithReloadPath("/__custom/reload"),
+				WithRootComponentTemplate("<App/>"),
+				WithHTMLTemplate("<html></html>"),
+				WithDefaultTitle("My App"),
 			},
-			config{
-				workdirBase: "build",
-				viteServer:  "http://192.168.1.10:5173",
-				reloadPath:  "/__custom/reload",
-			},
+			withConfig(func(c *config) {
+				c.workdirBase = "build"
+				c.viteServer = "http://192.168.1.10:5173"
+				c.reloadPath = "/__custom/reload"
+				c.rootComponentTmpl = "<App/>"
+				c.htmlTemplate = "<html></html>"
+				c.defaultTitle = "My App"
+			}),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := &config{
-				workdirBase: "tmp",
-				viteServer:  "http://localhost:5173",
-				reloadPath:  "/__govite/reload",
-			}
+			cfg := newConfig()
 			for _, opt := range tt.opts {
 				opt(cfg)
 			}
@@ -88,4 +85,11 @@ func TestOption(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withConfig はデフォルト値を詰めた config に mutate を適用した値を返します。
+func withConfig(mutate func(*config)) config {
+	c := newConfig()
+	mutate(c)
+	return *c
 }
