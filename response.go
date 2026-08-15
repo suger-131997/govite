@@ -4,7 +4,7 @@ import "net/http"
 
 // Response はこのリクエストに対する HTTP レベルの応答制御を行います。
 // ステータスコードやリダイレクトなど、転送に関する設定のみを扱います。
-// HTML ドキュメントのメタデータ（title など）は [Head] を使用してください。
+// HTML ドキュメントのメタデータ（title など）は [Document] を使用してください。
 type Response struct {
 	statusCode int
 	redirect   Optional[redirectTarget]

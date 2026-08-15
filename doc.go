@@ -19,5 +19,5 @@
 // [net/http.HandlerFunc] を取得してください。
 //
 // HTTP ステータスコードやリダイレクトなど HTTP レベルの応答制御は [Response] で、
-// ページタイトルなど HTML メタデータは [Head] で設定します。
+// ページタイトルなど HTML メタデータは [Document] で設定します。
 package govite

@@ -53,6 +53,21 @@ func TestOption(t *testing.T) {
 			withConfig(func(c *config) { c.defaultTitle = "My App" }),
 		},
 		{
+			"WithDefaultLang",
+			[]Option{WithDefaultLang("en")},
+			withConfig(func(c *config) { c.defaultLang = "en" }),
+		},
+		{
+			"WithDefaultCharset",
+			[]Option{WithDefaultCharset("Shift_JIS")},
+			withConfig(func(c *config) { c.defaultCharset = "Shift_JIS" }),
+		},
+		{
+			"WithDefaultFavicon",
+			[]Option{WithDefaultFavicon("/custom-favicon.svg")},
+			withConfig(func(c *config) { c.defaultFavicon = "/custom-favicon.svg" }),
+		},
+		{
 			"WithTypeDefDir",
 			[]Option{WithTypeDefDir("gen/types")},
 			withConfig(func(c *config) { c.typeDefDir = "gen/types" }),
@@ -66,6 +81,9 @@ func TestOption(t *testing.T) {
 				WithRootComponentTemplate("<App/>"),
 				WithHTMLTemplate("<html></html>"),
 				WithDefaultTitle("My App"),
+				WithDefaultLang("en"),
+				WithDefaultCharset("Shift_JIS"),
+				WithDefaultFavicon("/custom-favicon.svg"),
 				WithTypeDefDir("gen/types"),
 			},
 			withConfig(func(c *config) {
@@ -75,6 +93,9 @@ func TestOption(t *testing.T) {
 				c.rootComponentTmpl = "<App/>"
 				c.htmlTemplate = "<html></html>"
 				c.defaultTitle = "My App"
+				c.defaultLang = "en"
+				c.defaultCharset = "Shift_JIS"
+				c.defaultFavicon = "/custom-favicon.svg"
 				c.typeDefDir = "gen/types"
 			}),
 		},

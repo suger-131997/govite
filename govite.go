@@ -10,8 +10,9 @@ import (
 // New は distFS から Vite のビルドマニフェストを読み込み、[HandlerFactory] を生成します。
 // ビルド済みのアセットをそのまま配信するため、本番環境向けの構成です。
 // 開発モード向けの機能は [github.com/suger-131997/govite/dev] を使用してください。
-// HTML テンプレート・デフォルトタイトルは、それぞれ [WithHTMLTemplate]・[WithDefaultTitle] で
-// 変更しない限りデフォルト値が使われます。
+// HTML テンプレート・デフォルトタイトル・デフォルトの lang・デフォルトの文字エンコーディング・
+// デフォルトの favicon は、それぞれ [WithHTMLTemplate]・[WithDefaultTitle]・[WithDefaultLang]・
+// [WithDefaultCharset]・[WithDefaultFavicon] で変更しない限りデフォルト値が使われます。
 func New(distFS fs.FS, opts ...Option) (*HandlerFactory, error) {
 	cfg := newConfig()
 	for _, opt := range opts {
@@ -35,8 +36,11 @@ func New(distFS fs.FS, opts ...Option) (*HandlerFactory, error) {
 	}
 
 	return NewHandlerFactory(&rendererFactory{
-		htmlTemplate: tmpl,
-		defaultTitle: cfg.defaultTitle,
-		manifest:     m,
+		htmlTemplate:   tmpl,
+		defaultTitle:   cfg.defaultTitle,
+		defaultLang:    cfg.defaultLang,
+		defaultCharset: cfg.defaultCharset,
+		defaultFavicon: cfg.defaultFavicon,
+		manifest:       m,
 	}), nil
 }

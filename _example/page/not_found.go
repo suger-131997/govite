@@ -18,7 +18,7 @@ type NotFoundInput struct {
 func NewNotFoundHandler() *govite.PageHandler[NotFoundInput, NotFoundProps] {
 	return govite.NewPageHandler[NotFoundInput, NotFoundProps](govite.PageHandlerConfig[NotFoundInput, NotFoundProps]{
 		EntryPoint: "page/not_found.tsx",
-		HandleFunc: func(ctx context.Context, in NotFoundInput, res *govite.Response, head *govite.Head) (NotFoundProps, error) {
+		HandleFunc: func(ctx context.Context, in NotFoundInput, res *govite.Response, doc *govite.Document) (NotFoundProps, error) {
 			res.SetStatusCode(http.StatusNotFound)
 			return NotFoundProps{Path: in.Path}, nil
 		},

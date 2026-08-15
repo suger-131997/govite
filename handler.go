@@ -12,22 +12,22 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[Input any, Props any] struct {
 	entryPoint string
-	handleFunc func(ctx context.Context, in Input, res *Response, head *Head) (Props, error)
+	handleFunc func(ctx context.Context, in Input, res *Response, doc *Document) (Props, error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
 type PageHandlerConfig[Input any, Props any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
-	// HandleFunc はページのアプリケーションロジックです。ctx、Input、[Response]、[Head] を受け取り、
+	// HandleFunc はページのアプリケーションロジックです。ctx、Input、[Response]、[Document] を受け取り、
 	// props を返します。
 	// Input はリクエストから `path`/`query`/`header` タグに従ってデコードされたパスパラメータ・
 	// クエリパラメータ・リクエストヘッダーです。使わない場合は struct{} を指定してください。
-	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、head で title などの
+	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、doc で title などの
 	// HTML メタデータを設定できます（どちらも設定しなくても構いません）。
 	// 復帰できないエラーが発生した場合は error を返してください。props は無視され、
 	// ライブラリが 500 Internal Server Error を返します。
-	HandleFunc func(ctx context.Context, in Input, res *Response, head *Head) (Props, error)
+	HandleFunc func(ctx context.Context, in Input, res *Response, doc *Document) (Props, error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -96,9 +96,9 @@ func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Pr
 		}
 
 		res := newResponse()
-		head := &Head{}
+		doc := &Document{}
 
-		props, err := h.handleFunc(r.Context(), in, res, head)
+		props, err := h.handleFunc(r.Context(), in, res, doc)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			if hf.onError != nil {
@@ -113,7 +113,7 @@ func (hf *HandlerFactory) Handler[Input any, Props any](h *PageHandler[Input, Pr
 			return
 		}
 
-		b, err := pageRenderer.Render(props, head)
+		b, err := pageRenderer.Render(props, doc)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			if hf.onError != nil {

@@ -33,8 +33,8 @@ type UsersInput struct {
 func NewUsersHandler() *govite.PageHandler[UsersInput, UsersProps] {
 	return govite.NewPageHandler[UsersInput, UsersProps](govite.PageHandlerConfig[UsersInput, UsersProps]{
 		EntryPoint: "page/users.tsx",
-		HandleFunc: func(ctx context.Context, in UsersInput, res *govite.Response, head *govite.Head) (UsersProps, error) {
-			head.SetTitle("Go + Vite Demo: Users")
+		HandleFunc: func(ctx context.Context, in UsersInput, res *govite.Response, doc *govite.Document) (UsersProps, error) {
+			doc.SetTitle("Go + Vite Demo: Users")
 
 			const defaultPageSize = 10
 

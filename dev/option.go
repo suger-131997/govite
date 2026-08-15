@@ -12,6 +12,9 @@ type config struct {
 	rootComponentTmpl string
 	htmlTemplate      string
 	defaultTitle      string
+	defaultLang       string
+	defaultCharset    string
+	defaultFavicon    string
 	typeDefDir        string
 }
 
@@ -24,6 +27,9 @@ func newConfig() *config {
 		rootComponentTmpl: defaultRootComponentTmpl,
 		htmlTemplate:      defaultHTMLTemplate,
 		defaultTitle:      defaultPageTitle,
+		defaultLang:       defaultLang,
+		defaultCharset:    defaultCharset,
+		defaultFavicon:    defaultFavicon,
 		typeDefDir:        ".",
 	}
 }
@@ -79,6 +85,29 @@ func WithDefaultTitle(title string) Option {
 	}
 }
 
+// WithDefaultLang はページの lang（<html lang="..."> の値）が設定されていない場合に使われる
+// デフォルトの lang を変更します。
+func WithDefaultLang(lang string) Option {
+	return func(c *config) {
+		c.defaultLang = lang
+	}
+}
+
+// WithDefaultCharset はページの文字エンコーディングが設定されていない場合に使われる
+// デフォルトの文字エンコーディングを変更します。
+func WithDefaultCharset(charset string) Option {
+	return func(c *config) {
+		c.defaultCharset = charset
+	}
+}
+
+// WithDefaultFavicon はページの favicon が設定されていない場合に使われるデフォルトの favicon の URL を変更します。
+func WithDefaultFavicon(favicon string) Option {
+	return func(c *config) {
+		c.defaultFavicon = favicon
+	}
+}
+
 // WithTypeDefDir は [PropsTypeDefGenerator.Generate] が TypeScript の型定義ファイルを
 // 書き出すディレクトリを変更します。デフォルトはカレントディレクトリです。
 func WithTypeDefDir(dir string) Option {
@@ -88,6 +117,9 @@ func WithTypeDefDir(dir string) Option {
 }
 
 const defaultPageTitle = "Title"
+const defaultLang = "ja"
+const defaultCharset = "UTF-8"
+const defaultFavicon = "/favicon.svg"
 
 const defaultRootComponentTmpl = `
 import { StrictMode } from "react";
@@ -105,12 +137,15 @@ createRoot(document.getElementById('root')!).render(
 
 const defaultHTMLTemplate = `
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="{{ .Lang }}">
 <head>
-    <meta charset="UTF-8">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta charset="{{ .Charset }}">
+    <link rel="icon" type="image/svg+xml" href="{{ .Favicon }}" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ .Title }}</title>
+    {{- range .Metas }}
+    <meta name="{{ .Name }}" content="{{ .Content }}">
+    {{- end }}
 	<script>window.APP_PROPS={{ .AppProps }};</script>
     <script type="module">
         import RefreshRuntime from '{{ .ViteServer }}/@react-refresh'

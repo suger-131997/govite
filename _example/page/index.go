@@ -33,7 +33,7 @@ type IndexProps struct {
 func NewIndexHandler() *govite.PageHandler[struct{}, IndexProps] {
 	return govite.NewPageHandler[struct{}, IndexProps](govite.PageHandlerConfig[struct{}, IndexProps]{
 		EntryPoint: "page/index.tsx",
-		HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, head *govite.Head) (IndexProps, error) {
+		HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, doc *govite.Document) (IndexProps, error) {
 			website := "https://github.com/example/govite"
 			return IndexProps{
 				Name:     "Alice",

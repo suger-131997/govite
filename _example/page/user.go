@@ -19,7 +19,7 @@ type UserPageInput struct {
 func NewUserHandler() *govite.PageHandler[UserPageInput, UserDetailProps] {
 	return govite.NewPageHandler[UserPageInput, UserDetailProps](govite.PageHandlerConfig[UserPageInput, UserDetailProps]{
 		EntryPoint: "page/user.tsx",
-		HandleFunc: func(ctx context.Context, in UserPageInput, res *govite.Response, head *govite.Head) (UserDetailProps, error) {
+		HandleFunc: func(ctx context.Context, in UserPageInput, res *govite.Response, doc *govite.Document) (UserDetailProps, error) {
 			for _, u := range dummyUsers {
 				if u.ID == in.ID {
 					if u.Status == "Deleted" {

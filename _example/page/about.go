@@ -13,8 +13,8 @@ type AboutProps struct {
 func NewAboutHandler() *govite.PageHandler[struct{}, AboutProps] {
 	return govite.NewPageHandler[struct{}, AboutProps](govite.PageHandlerConfig[struct{}, AboutProps]{
 		EntryPoint: "page/about.tsx",
-		HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, head *govite.Head) (AboutProps, error) {
-			head.SetTitle("Go + Vite Demo: About")
+		HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, doc *govite.Document) (AboutProps, error) {
+			doc.SetTitle("Go + Vite Demo: About")
 			return AboutProps{
 				Message: "これは About ページです。",
 			}, nil

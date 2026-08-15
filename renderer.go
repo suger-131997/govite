@@ -11,9 +11,12 @@ import (
 // rendererFactory は Vite のビルドマニフェストを使って [renderer] を生成する [RendererFactory] の実装です。
 // [New] によって構築されます。
 type rendererFactory struct {
-	htmlTemplate *template.Template
-	defaultTitle string
-	manifest     manifest
+	htmlTemplate   *template.Template
+	defaultTitle   string
+	defaultLang    string
+	defaultCharset string
+	defaultFavicon string
+	manifest       manifest
 }
 
 func (rf *rendererFactory) Create(handler PageHandlerInfo) (Renderer, error) {
@@ -25,6 +28,9 @@ func (rf *rendererFactory) Create(handler PageHandlerInfo) (Renderer, error) {
 	return &renderer{
 		htmlTemplate:   rf.htmlTemplate,
 		defaultTitle:   rf.defaultTitle,
+		defaultLang:    rf.defaultLang,
+		defaultCharset: rf.defaultCharset,
+		defaultFavicon: rf.defaultFavicon,
 		styleSheets:    buildURLTags(`<link rel="stylesheet" href="/`, `">`, rf.manifest.StyleSheets(chunk.Src)...),
 		modules:        buildURLTags(`<script type="module" src="/`, `"></script>`, rf.manifest.Module(chunk.Src)),
 		preloadModules: buildURLTags(`<link rel="modulepreload" href="/`, `">`, rf.manifest.PreloadModules(chunk.Src)...),
@@ -35,6 +41,9 @@ func (rf *rendererFactory) Create(handler PageHandlerInfo) (Renderer, error) {
 type renderer struct {
 	htmlTemplate   *template.Template
 	defaultTitle   string
+	defaultLang    string
+	defaultCharset string
+	defaultFavicon string
 	styleSheets    template.HTML
 	modules        template.HTML
 	preloadModules template.HTML
@@ -43,6 +52,10 @@ type renderer struct {
 type rendererData struct {
 	AppProps       template.JS
 	Title          string
+	Lang           string
+	Charset        string
+	Favicon        string
+	Metas          []MetaTag
 	StyleSheets    template.HTML
 	Modules        template.HTML
 	PreloadModules template.HTML
@@ -67,20 +80,39 @@ func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
 	return template.HTML(sb.String())
 }
 
-func (r *renderer) Render(props any, head *Head) ([]byte, error) {
+func (r *renderer) Render(props any, doc *Document) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
 	title := r.defaultTitle
-	if v, ok := head.Title(); ok {
+	if v, ok := doc.Title(); ok {
 		title = v
+	}
+
+	lang := r.defaultLang
+	if v, ok := doc.Lang(); ok {
+		lang = v
+	}
+
+	charset := r.defaultCharset
+	if v, ok := doc.Charset(); ok {
+		charset = v
+	}
+
+	favicon := r.defaultFavicon
+	if v, ok := doc.Favicon(); ok {
+		favicon = v
 	}
 
 	data := rendererData{
 		AppProps:       template.JS(propsJSON),
 		Title:          title,
+		Lang:           lang,
+		Charset:        charset,
+		Favicon:        favicon,
+		Metas:          doc.Metas(),
 		StyleSheets:    r.styleSheets,
 		Modules:        r.modules,
 		PreloadModules: r.preloadModules,

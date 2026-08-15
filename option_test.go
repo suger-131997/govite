@@ -28,14 +28,35 @@ func TestOption(t *testing.T) {
 			withConfig(func(c *config) { c.defaultTitle = "My App" }),
 		},
 		{
+			"WithDefaultLang",
+			[]Option{WithDefaultLang("en")},
+			withConfig(func(c *config) { c.defaultLang = "en" }),
+		},
+		{
+			"WithDefaultCharset",
+			[]Option{WithDefaultCharset("Shift_JIS")},
+			withConfig(func(c *config) { c.defaultCharset = "Shift_JIS" }),
+		},
+		{
+			"WithDefaultFavicon",
+			[]Option{WithDefaultFavicon("/custom-favicon.svg")},
+			withConfig(func(c *config) { c.defaultFavicon = "/custom-favicon.svg" }),
+		},
+		{
 			"all options",
 			[]Option{
 				WithHTMLTemplate("<html></html>"),
 				WithDefaultTitle("My App"),
+				WithDefaultLang("en"),
+				WithDefaultCharset("Shift_JIS"),
+				WithDefaultFavicon("/custom-favicon.svg"),
 			},
 			withConfig(func(c *config) {
 				c.htmlTemplate = "<html></html>"
 				c.defaultTitle = "My App"
+				c.defaultLang = "en"
+				c.defaultCharset = "Shift_JIS"
+				c.defaultFavicon = "/custom-favicon.svg"
 			}),
 		},
 	}

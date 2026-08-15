@@ -33,13 +33,13 @@ type fakeRenderer struct {
 
 	called   bool
 	gotProps any
-	gotHead  *Head
+	gotDoc   *Document
 }
 
-func (f *fakeRenderer) Render(props any, head *Head) ([]byte, error) {
+func (f *fakeRenderer) Render(props any, doc *Document) ([]byte, error) {
 	f.called = true
 	f.gotProps = props
-	f.gotHead = head
+	f.gotDoc = doc
 	if f.renderErr != nil {
 		return nil, f.renderErr
 	}
@@ -69,7 +69,7 @@ type testInput struct {
 func TestPageHandlerInfo(t *testing.T) {
 	h := NewPageHandler(PageHandlerConfig[testInput, testProps]{
 		EntryPoint: "page/index.tsx",
-		HandleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+		HandleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 			return testProps{}, nil
 		},
 	})
@@ -93,7 +93,7 @@ func TestHandler(t *testing.T) {
 
 		renderBody []byte
 		renderErr  error
-		handleFunc func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error)
+		handleFunc func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error)
 
 		configureRequest func(r *http.Request)
 		writeErr         error
@@ -111,7 +111,7 @@ func TestHandler(t *testing.T) {
 		{
 			name:       "success",
 			renderBody: []byte("<html>ok</html>"),
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{Message: "hello"}, nil
 			},
 			wantStatus:           http.StatusOK,
@@ -122,7 +122,7 @@ func TestHandler(t *testing.T) {
 		},
 		{
 			name: "res.SetStatusCode changes the status code",
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				res.SetStatusCode(http.StatusTeapot)
 				return testProps{}, nil
 			},
@@ -132,7 +132,7 @@ func TestHandler(t *testing.T) {
 		},
 		{
 			name: "res.Redirect skips rendering",
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				res.Redirect("/login", http.StatusFound)
 				return testProps{}, nil
 			},
@@ -143,7 +143,7 @@ func TestHandler(t *testing.T) {
 		},
 		{
 			name: "input decode failure returns 400 without calling HandleFunc",
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{}, nil
 			},
 			configureRequest:     func(r *http.Request) { r.SetPathValue("id", "not-a-number") },
@@ -154,7 +154,7 @@ func TestHandler(t *testing.T) {
 		},
 		{
 			name: "HandleFunc error returns 500 without rendering",
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{}, errors.New("handleFunc failed")
 			},
 			wantStatus:           http.StatusInternalServerError,
@@ -166,7 +166,7 @@ func TestHandler(t *testing.T) {
 		{
 			name:      "render error returns 500",
 			renderErr: errors.New("render failed"),
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{}, nil
 			},
 			wantStatus:           http.StatusInternalServerError,
@@ -178,7 +178,7 @@ func TestHandler(t *testing.T) {
 		{
 			name:       "write failure still reports onError",
 			renderBody: []byte("ok"),
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{}, nil
 			},
 			writeErr:             errors.New("write failed"),
@@ -190,7 +190,7 @@ func TestHandler(t *testing.T) {
 		},
 		{
 			name: "onError unset does not panic",
-			handleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+			handleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 				return testProps{}, errors.New("boom")
 			},
 			noOnError:            true,
@@ -216,9 +216,9 @@ func TestHandler(t *testing.T) {
 
 			var handleFuncCalled bool
 			h := NewPageHandler(PageHandlerConfig[testInput, testProps]{
-				HandleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+				HandleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 					handleFuncCalled = true
-					return tt.handleFunc(ctx, in, res, head)
+					return tt.handleFunc(ctx, in, res, doc)
 				},
 			})
 			handlerFunc := hf.Handler(h)
@@ -282,7 +282,7 @@ func TestHandlerCreateUsesPageHandlerInfo(t *testing.T) {
 
 	h := NewPageHandler(PageHandlerConfig[testInput, testProps]{
 		EntryPoint: "page/index.tsx",
-		HandleFunc: func(ctx context.Context, in testInput, res *Response, head *Head) (testProps, error) {
+		HandleFunc: func(ctx context.Context, in testInput, res *Response, doc *Document) (testProps, error) {
 			return testProps{}, nil
 		},
 	})
@@ -303,15 +303,15 @@ func TestHandlerCreateUsesPageHandlerInfo(t *testing.T) {
 }
 
 // TestHandlerPassesPropsAndHeadToRenderer は HandleFunc が返した props と、
-// HandleFunc が書き換えた Head が、そのまま Renderer.Render に渡されることを検証します。
+// HandleFunc が書き換えた Document が、そのまま Renderer.Render に渡されることを検証します。
 func TestHandlerPassesPropsAndHeadToRenderer(t *testing.T) {
 	renderer := &fakeRenderer{}
 	hf := NewHandlerFactory(&fakeRendererFactory{renderer: renderer})
 
 	wantProps := testProps{Message: "hello"}
 	h := NewPageHandler(PageHandlerConfig[struct{}, testProps]{
-		HandleFunc: func(ctx context.Context, in struct{}, res *Response, head *Head) (testProps, error) {
-			head.SetTitle("hi")
+		HandleFunc: func(ctx context.Context, in struct{}, res *Response, doc *Document) (testProps, error) {
+			doc.SetTitle("hi")
 			return wantProps, nil
 		},
 	})
@@ -324,8 +324,8 @@ func TestHandlerPassesPropsAndHeadToRenderer(t *testing.T) {
 	if renderer.gotProps != wantProps {
 		t.Errorf("Render() got props = %v, want %v", renderer.gotProps, wantProps)
 	}
-	if title, ok := renderer.gotHead.Title(); !ok || title != "hi" {
-		t.Errorf("Render() got head.Title() = (%q, %v), want (%q, true)", title, ok, "hi")
+	if title, ok := renderer.gotDoc.Title(); !ok || title != "hi" {
+		t.Errorf("Render() got doc.Title() = (%q, %v), want (%q, true)", title, ok, "hi")
 	}
 }
 
@@ -333,7 +333,7 @@ func TestHandlerCreateErrorPanics(t *testing.T) {
 	hf := NewHandlerFactory(&fakeRendererFactory{createErr: errors.New("boom")})
 
 	h := NewPageHandler(PageHandlerConfig[struct{}, testProps]{
-		HandleFunc: func(ctx context.Context, in struct{}, res *Response, head *Head) (testProps, error) {
+		HandleFunc: func(ctx context.Context, in struct{}, res *Response, doc *Document) (testProps, error) {
 			return testProps{}, nil
 		},
 	})

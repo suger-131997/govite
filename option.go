@@ -4,15 +4,21 @@ package govite
 type Option func(*config)
 
 type config struct {
-	htmlTemplate string
-	defaultTitle string
+	htmlTemplate   string
+	defaultTitle   string
+	defaultLang    string
+	defaultCharset string
+	defaultFavicon string
 }
 
 // newConfig はデフォルト値を詰めた config を返します。
 func newConfig() *config {
 	return &config{
-		htmlTemplate: defaultHTMLTemplate,
-		defaultTitle: defaultPageTitle,
+		htmlTemplate:   defaultHTMLTemplate,
+		defaultTitle:   defaultPageTitle,
+		defaultLang:    defaultLang,
+		defaultCharset: defaultCharset,
+		defaultFavicon: defaultFavicon,
 	}
 }
 
@@ -30,16 +36,45 @@ func WithDefaultTitle(title string) Option {
 	}
 }
 
+// WithDefaultLang はページの lang（<html lang="..."> の値）が設定されていない場合に使われる
+// デフォルトの lang を変更します。
+func WithDefaultLang(lang string) Option {
+	return func(c *config) {
+		c.defaultLang = lang
+	}
+}
+
+// WithDefaultCharset はページの文字エンコーディングが設定されていない場合に使われる
+// デフォルトの文字エンコーディングを変更します。
+func WithDefaultCharset(charset string) Option {
+	return func(c *config) {
+		c.defaultCharset = charset
+	}
+}
+
+// WithDefaultFavicon はページの favicon が設定されていない場合に使われるデフォルトの favicon の URL を変更します。
+func WithDefaultFavicon(favicon string) Option {
+	return func(c *config) {
+		c.defaultFavicon = favicon
+	}
+}
+
 const defaultPageTitle = "Title"
+const defaultLang = "ja"
+const defaultCharset = "UTF-8"
+const defaultFavicon = "/favicon.svg"
 
 const defaultHTMLTemplate = `
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="{{ .Lang }}">
 <head>
-    <meta charset="UTF-8">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta charset="{{ .Charset }}">
+    <link rel="icon" type="image/svg+xml" href="{{ .Favicon }}" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ .Title }}</title>
+    {{- range .Metas }}
+    <meta name="{{ .Name }}" content="{{ .Content }}">
+    {{- end }}
 	<script>window.APP_PROPS={{ .AppProps }};</script>
     {{- if .StyleSheets }}
 	{{ .StyleSheets }}

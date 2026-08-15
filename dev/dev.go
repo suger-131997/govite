@@ -13,9 +13,10 @@ import (
 
 // New は開発モードの [govite.HandlerFactory]、[EntryPointGenerator]、[PropsTypeDefGenerator] を生成します。
 // workdir の初期化（削除と再作成）を行い、HTML テンプレートをパースしてレンダラーを構成します。
-// ルートコンポーネントのテンプレート・HTML テンプレート・デフォルトタイトルは、
-// それぞれ [WithRootComponentTemplate]・[WithHTMLTemplate]・[WithDefaultTitle] で変更しない限り
-// デフォルト値が使われます。
+// ルートコンポーネントのテンプレート・HTML テンプレート・デフォルトタイトル・デフォルトの lang・
+// デフォルトの文字エンコーディング・デフォルトの favicon は、それぞれ
+// [WithRootComponentTemplate]・[WithHTMLTemplate]・[WithDefaultTitle]・[WithDefaultLang]・
+// [WithDefaultCharset]・[WithDefaultFavicon] で変更しない限りデフォルト値が使われます。
 func New(opts ...Option) (*govite.HandlerFactory, *EntryPointGenerator, *PropsTypeDefGenerator, error) {
 	cfg := newConfig()
 	for _, opt := range opts {
@@ -43,6 +44,9 @@ func New(opts ...Option) (*govite.HandlerFactory, *EntryPointGenerator, *PropsTy
 		propsTypeDefGenerator: propsTypeDefGen,
 		htmlTemplate:          tmpl,
 		defaultTitle:          cfg.defaultTitle,
+		defaultLang:           cfg.defaultLang,
+		defaultCharset:        cfg.defaultCharset,
+		defaultFavicon:        cfg.defaultFavicon,
 		viteServer:            cfg.viteServer,
 		workdir:               cfg.workdir(),
 		reloadPath:            cfg.reloadPath,
