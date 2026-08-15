@@ -94,14 +94,14 @@ func buildURLTags(tagPrefix, tagSuffix string, urls ...string) template.HTML {
 	return template.HTML(sb.String())
 }
 
-func (r *prodRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
+func (r *prodRenderer) Render(props any, head *Head) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
 	title := r.defaultTitle
-	if v, ok := cfg.title.Get(); ok {
+	if v, ok := head.title.Get(); ok {
 		title = v
 	}
 

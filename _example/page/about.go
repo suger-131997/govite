@@ -14,10 +14,11 @@ type AboutProps struct {
 func NewAboutHandler() *govite.PageHandler[AboutProps] {
 	return govite.NewPageHandler[AboutProps](govite.PageHandlerConfig[AboutProps]{
 		EntryPoint: "page/about.tsx",
-		HandleFunc: func(r *http.Request, render func(statusCode int, props AboutProps, opts ...govite.RenderOption) error) {
-			if err := render(http.StatusOK, AboutProps{
+		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head, render func(props AboutProps) error) {
+			head.SetTitle("Go + Vite Demo: About")
+			if err := render(AboutProps{
 				Message: "これは About ページです。",
-			}, govite.WithTitle("Go + Vite Demo: About")); err != nil {
+			}); err != nil {
 				log.Printf("render error: %v", err)
 			}
 		},

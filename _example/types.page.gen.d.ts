@@ -39,7 +39,7 @@ export type IndexProps = {
   tags: Tag[];
   metadata: { [key: string]: string };
   createdAt: string;
-  website: any;
+  website: string | null;
 }
 
 export type Tag = {

@@ -14,10 +14,11 @@ type IndexProps struct {
 func NewIndexHandler() *govite.PageHandler[IndexProps] {
 	return govite.NewPageHandler[IndexProps](govite.PageHandlerConfig[IndexProps]{
 		EntryPoint: "page/about/nested/index.tsx",
-		HandleFunc: func(r *http.Request, render func(statusCode int, props IndexProps, opts ...govite.RenderOption) error) {
-			if err := render(http.StatusOK, IndexProps{
+		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head, render func(props IndexProps) error) {
+			head.SetTitle("Go + Vite Demo: Nested Nested About")
+			if err := render(IndexProps{
 				Message: "これは About / Nested のさらに深いページです。",
-			}, govite.WithTitle("Go + Vite Demo: Nested Nested About")); err != nil {
+			}); err != nil {
 				log.Printf("render error: %v", err)
 			}
 		},

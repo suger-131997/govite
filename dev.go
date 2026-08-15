@@ -143,14 +143,14 @@ type devRendererData struct {
 	ReloadScript template.HTML
 }
 
-func (r *devRenderer) Render(props any, cfg *renderConfig) ([]byte, error) {
+func (r *devRenderer) Render(props any, head *Head) ([]byte, error) {
 	propsJSON, err := json.Marshal(props)
 	if err != nil {
 		return nil, err
 	}
 
 	title := r.defaultTitle
-	if v, ok := cfg.title.Get(); ok {
+	if v, ok := head.title.Get(); ok {
 		title = v
 	}
 

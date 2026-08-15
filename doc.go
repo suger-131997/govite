@@ -17,6 +17,6 @@
 // [NewPageHandler] でページハンドラーを作成し、[HandlerFactory.Handler] で
 // [net/http.HandlerFunc] を取得してください。
 //
-// HTTP ステータスコードはレンダーコールバックの引数として直接渡します。
-// ページタイトルなどのオプションは [WithTitle] などの [RenderOption] で設定します。
+// HTTP ステータスコードやリダイレクトなど HTTP レベルの応答制御は [Response] で、
+// ページタイトルなど HTML メタデータは [Head] で設定します。
 package govite

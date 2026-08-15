@@ -34,9 +34,9 @@ type IndexProps struct {
 func NewIndexHandler() *govite.PageHandler[IndexProps] {
 	return govite.NewPageHandler[IndexProps](govite.PageHandlerConfig[IndexProps]{
 		EntryPoint: "page/index.tsx",
-		HandleFunc: func(r *http.Request, render func(statusCode int, props IndexProps, opts ...govite.RenderOption) error) {
+		HandleFunc: func(r *http.Request, res *govite.Response, head *govite.Head, render func(props IndexProps) error) {
 			website := "https://github.com/example/govite"
-			if err := render(http.StatusOK, IndexProps{
+			if err := render(IndexProps{
 				Name:     "Alice",
 				Age:      28,
 				IsActive: true,

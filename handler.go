@@ -11,19 +11,21 @@ import (
 // 生成されたレンダラーを使って HTML レスポンスを生成します。
 type PageHandler[T any] struct {
 	entryPoint string
-	handleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
+	handleFunc func(r *http.Request, res *Response, head *Head, render func(props T) error)
 }
 
 // PageHandlerConfig は [NewPageHandler] の設定を保持します。
 type PageHandlerConfig[T any] struct {
 	// EntryPoint は Vite のエントリーポイントファイルへの相対パスです (例: "pages/index.ts")。
 	EntryPoint string
-	// HandleFunc はページのアプリケーションロジックです。HTTP リクエストとレンダーコールバックを受け取り、
-	// ステータスコード、props、オプションを渡してレンダーコールバックを呼び出すと
-	// HTML 生成とレスポンス書き込みが行われます。
+	// HandleFunc はページのアプリケーションロジックです。HTTP リクエスト、[Response]、[Head]、
+	// レンダーコールバックを受け取ります。
+	// res でステータスコードやリダイレクトなど HTTP レベルの応答を、head で title などの
+	// HTML メタデータを設定できます（どちらも設定しなくても構いません）。
+	// props を渡してレンダーコールバックを呼び出すと HTML 生成とレスポンス書き込みが行われます。
 	// レンダーコールバックはレンダリングに失敗した場合にエラーを返します。
 	// エラー時のレスポンスはライブラリが書き込むため、呼び出し側ではログ記録等に利用してください。
-	HandleFunc func(r *http.Request, render func(statusCode int, props T, opts ...RenderOption) error)
+	HandleFunc func(r *http.Request, res *Response, head *Head, render func(props T) error)
 }
 
 // NewPageHandler は指定した設定から新しい [PageHandler] を生成して返します。
@@ -60,23 +62,24 @@ func (hf *HandlerFactory) Handler[T any](h *PageHandler[T]) http.HandlerFunc {
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		h.handleFunc(r, func(statusCode int, props T, opts ...RenderOption) error {
-			cfg := newCallConfig(opts)
+		res := newResponse()
+		head := &Head{}
 
-			if location, ok := cfg.response.redirect.Get(); ok {
-				w.Header().Set("Location", location)
-				w.WriteHeader(statusCode)
+		h.handleFunc(r, res, head, func(props T) error {
+			if redirect, ok := res.redirect.Get(); ok {
+				w.Header().Set("Location", redirect.url)
+				w.WriteHeader(res.statusCode)
 				return nil
 			}
 
-			b, err := renderer.Render(props, &cfg.render)
+			b, err := renderer.Render(props, head)
 			if err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return err
 			}
 
 			w.Header().Set("Content-Type", "text/html")
-			w.WriteHeader(statusCode)
+			w.WriteHeader(res.statusCode)
 
 			_, _ = w.Write(b)
 			return nil
