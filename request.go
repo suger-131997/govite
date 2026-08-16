@@ -3,6 +3,7 @@ package govite
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strconv"
 )
@@ -21,12 +22,14 @@ func decodeRequest[Input any](r *http.Request) (Input, error) {
 		return in, nil
 	}
 
+	query := r.URL.Query()
+
 	for field := range v.Type().Fields() {
 		if !field.IsExported() {
 			continue
 		}
 
-		raw, ok := lookupTaggedValue(r, field)
+		raw, ok := lookupTaggedValue(r, query, field)
 		if !ok {
 			continue
 		}
@@ -39,18 +42,19 @@ func decodeRequest[Input any](r *http.Request) (Input, error) {
 	return in, nil
 }
 
-// lookupTaggedValue は field に付いた `path`/`query`/`header` タグに従って r から値を取得します。
+// lookupTaggedValue は field に付いた `path`/`query`/`header` タグに従って r・query から値を取得します。
+// query には呼び出し側で一度だけパースした r.URL.Query() を渡してください。
 // 値が存在しない場合は ok が false になります。
-func lookupTaggedValue(r *http.Request, field reflect.StructField) (string, bool) {
+func lookupTaggedValue(r *http.Request, query url.Values, field reflect.StructField) (string, bool) {
 	if name, ok := field.Tag.Lookup("path"); ok {
 		value := r.PathValue(name)
 		return value, value != ""
 	}
 	if name, ok := field.Tag.Lookup("query"); ok {
-		if !r.URL.Query().Has(name) {
+		if !query.Has(name) {
 			return "", false
 		}
-		return r.URL.Query().Get(name), true
+		return query.Get(name), true
 	}
 	if name, ok := field.Tag.Lookup("header"); ok {
 		value := r.Header.Get(name)
