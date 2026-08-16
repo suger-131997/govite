@@ -79,3 +79,30 @@ func (d *Document) SetFavicon(favicon string) {
 func (d *Document) Favicon() (string, bool) {
 	return d.favicon.Get()
 }
+
+// ResolveMeta は title・lang・charset・favicon を返します。それぞれ対応する Set メソッドで
+// 設定されていない場合は、渡された defaultTitle・defaultLang・defaultCharset・defaultFavicon が
+// 代わりに使われます。[Renderer] の実装がデフォルト値との出し分けを行うために使用します。
+func (d *Document) ResolveMeta(defaultTitle, defaultLang, defaultCharset, defaultFavicon string) (title, lang, charset, favicon string) {
+	title = defaultTitle
+	if v, ok := d.title.Get(); ok {
+		title = v
+	}
+
+	lang = defaultLang
+	if v, ok := d.lang.Get(); ok {
+		lang = v
+	}
+
+	charset = defaultCharset
+	if v, ok := d.charset.Get(); ok {
+		charset = v
+	}
+
+	favicon = defaultFavicon
+	if v, ok := d.favicon.Get(); ok {
+		favicon = v
+	}
+
+	return title, lang, charset, favicon
+}

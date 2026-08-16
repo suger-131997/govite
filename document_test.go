@@ -116,4 +116,28 @@ func TestDocument(t *testing.T) {
 			t.Fatalf("Metas() after overwriting an existing name (-want +got)\n%s", diff)
 		}
 	})
+
+	t.Run("ResolveMeta", func(t *testing.T) {
+		t.Run("returns the defaults when nothing is set", func(t *testing.T) {
+			doc := &Document{}
+
+			title, lang, charset, favicon := doc.ResolveMeta("Default Title", "en", "UTF-8", "/favicon.svg")
+			if title != "Default Title" || lang != "en" || charset != "UTF-8" || favicon != "/favicon.svg" {
+				t.Errorf("ResolveMeta() = (%q, %q, %q, %q), want the defaults unchanged", title, lang, charset, favicon)
+			}
+		})
+
+		t.Run("uses the set values in place of the defaults", func(t *testing.T) {
+			doc := &Document{}
+			doc.SetTitle("Custom Title")
+			doc.SetLang("ja")
+			doc.SetCharset("Shift_JIS")
+			doc.SetFavicon("/custom-favicon.svg")
+
+			title, lang, charset, favicon := doc.ResolveMeta("Default Title", "en", "UTF-8", "/favicon.svg")
+			if title != "Custom Title" || lang != "ja" || charset != "Shift_JIS" || favicon != "/custom-favicon.svg" {
+				t.Errorf("ResolveMeta() = (%q, %q, %q, %q), want the set values", title, lang, charset, favicon)
+			}
+		})
+	})
 }

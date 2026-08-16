@@ -84,25 +84,7 @@ func (r *renderer) Render(props any, doc *govite.Document) ([]byte, error) {
 		return nil, err
 	}
 
-	title := r.defaultTitle
-	if v, ok := doc.Title(); ok {
-		title = v
-	}
-
-	lang := r.defaultLang
-	if v, ok := doc.Lang(); ok {
-		lang = v
-	}
-
-	charset := r.defaultCharset
-	if v, ok := doc.Charset(); ok {
-		charset = v
-	}
-
-	favicon := r.defaultFavicon
-	if v, ok := doc.Favicon(); ok {
-		favicon = v
-	}
+	title, lang, charset, favicon := doc.ResolveMeta(r.defaultTitle, r.defaultLang, r.defaultCharset, r.defaultFavicon)
 
 	data := rendererData{
 		AppProps:     template.JS(propsJSON),
