@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"sync"
 )
 
 // decodeRequest は r のパスパラメータ・クエリパラメータ・リクエストヘッダーから
@@ -22,7 +23,8 @@ func decodeRequest[Input any](r *http.Request) (Input, error) {
 		return in, nil
 	}
 
-	query := r.URL.Query()
+	// query タグを持つフィールドが存在する場合にのみ、初回アクセス時に一度だけパースする。
+	query := sync.OnceValue(r.URL.Query)
 
 	for field := range v.Type().Fields() {
 		if !field.IsExported() {
@@ -43,18 +45,19 @@ func decodeRequest[Input any](r *http.Request) (Input, error) {
 }
 
 // lookupTaggedValue は field に付いた `path`/`query`/`header` タグに従って r・query から値を取得します。
-// query には呼び出し側で一度だけパースした r.URL.Query() を渡してください。
+// query は呼び出し側で渡す遅延評価用の関数で、`query` タグを持つフィールドに対してのみ呼び出されます。
 // 値が存在しない場合は ok が false になります。
-func lookupTaggedValue(r *http.Request, query url.Values, field reflect.StructField) (string, bool) {
+func lookupTaggedValue(r *http.Request, query func() url.Values, field reflect.StructField) (string, bool) {
 	if name, ok := field.Tag.Lookup("path"); ok {
 		value := r.PathValue(name)
 		return value, value != ""
 	}
 	if name, ok := field.Tag.Lookup("query"); ok {
-		if !query.Has(name) {
+		q := query()
+		if !q.Has(name) {
 			return "", false
 		}
-		return query.Get(name), true
+		return q.Get(name), true
 	}
 	if name, ok := field.Tag.Lookup("header"); ok {
 		value := r.Header.Get(name)

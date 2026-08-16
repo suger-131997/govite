@@ -44,7 +44,7 @@ type IndexProps struct {
 func NewIndexHandler() *govite.PageHandler[struct{}, IndexProps] {
     return govite.NewPageHandler[struct{}, IndexProps](govite.PageHandlerConfig[struct{}, IndexProps]{
         EntryPoint: "page/index.tsx",
-        HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, head *govite.Head) (IndexProps, error) {
+        HandleFunc: func(ctx context.Context, in struct{}, res *govite.Response, doc *govite.Document) (IndexProps, error) {
             return IndexProps{Name: "世界"}, nil
         },
     })
@@ -54,13 +54,15 @@ func NewIndexHandler() *govite.PageHandler[struct{}, IndexProps] {
 `HandleFunc` は `(props, error)` を返します。`error` を返した場合、props は無視され
 `500 Internal Server Error` が返ります（DB アクセス失敗など復帰できないエラー用です）。
 `res.SetStatusCode(http.StatusNotFound)` のような意図した非 200 応答は `error` ではなく
-`res`（[Response](#response--head)）で表現します。
+`res`（[Response](#response--document)）で表現します。
 
 #### パスパラメータ・クエリパラメータ・リクエストヘッダーを受け取る
 
 `Input` の構造体フィールドに `path`/`query`/`header` タグを付けると、リクエストから該当する値が
 自動的にデコードされます（1フィールドにつきタグは1つだけ指定してください。複数指定すると
-ルーティング登録時に panic します）。対応する値が存在しないフィールドはゼロ値のままになり、
+開発モード（`dev.New`）ではルーティング登録時に panic します。本番モード（`govite.New`）では
+この検証が行われず、`path` > `query` > `header` の優先順で黙って1つだけが採用されます）。
+対応する値が存在しないフィールドはゼロ値のままになり、
 値が存在するのに型へ変換できない場合（例: `path:"id"` に非数値が来た場合）は
 `400 Bad Request` が返り、`HandleFunc` は呼ばれません。
 
@@ -76,7 +78,7 @@ type UserInput struct {
 func NewUserHandler() *govite.PageHandler[UserInput, UserProps] {
     return govite.NewPageHandler[UserInput, UserProps](govite.PageHandlerConfig[UserInput, UserProps]{
         EntryPoint: "page/user.tsx",
-        HandleFunc: func(ctx context.Context, in UserInput, res *govite.Response, head *govite.Head) (UserProps, error) {
+        HandleFunc: func(ctx context.Context, in UserInput, res *govite.Response, doc *govite.Document) (UserProps, error) {
             return UserProps{ID: in.ID}, nil
         },
     })
@@ -89,11 +91,12 @@ mux.HandleFunc("/users/{id}", hf.Handler(page.NewUserHandler()))
 
 ### 2. React コンポーネントを書く
 
-型定義ファイルのパスは `types.gen.<パッケージパス>.d.ts` の形式で生成されます。
+型定義ファイルのパスは `types.<パッケージパス>.gen.d.ts` の形式で生成されます
+（Props 型がモジュールのルートパッケージに定義されている場合は `types.gen.d.ts`）。
 
 ```tsx
 // page/index.tsx
-import type { IndexProps } from "~/types.gen.page.d.ts"
+import type { IndexProps } from "~/types.page.gen.d.ts"
 
 export default function IndexPage({ name }: IndexProps) {
     return <h1>こんにちは、{name}！</h1>
@@ -120,7 +123,7 @@ import (
 )
 
 func main() {
-    hf, entryPointGen, propsTypeDefGen, err := dev.New(rootComponentTmpl, htmlTemplate, "My App")
+    hf, entryPointGen, propsTypeDefGen, err := dev.New(dev.WithDefaultTitle("My App"))
     if err != nil {
         log.Fatal(err)
     }
@@ -172,7 +175,7 @@ func main() {
         log.Fatal(err)
     }
 
-    hf, err := govite.New(distFS, htmlTemplate, "My App")
+    hf, err := govite.New(distFS, govite.WithDefaultTitle("My App"))
     if err != nil {
         log.Fatal(err)
     }
@@ -239,9 +242,9 @@ govite は開発モードで自動的にライブリロード用スクリプト�
 
 ## API リファレンス
 
-### `Response` / `Head`
+### `Response` / `Document`
 
-`HandleFunc` は `res *govite.Response` と `head *govite.Head` を受け取ります。どちらも設定しなくても構いません。
+`HandleFunc` は `res *govite.Response` と `doc *govite.Document` を受け取ります。どちらも設定しなくても構いません。
 
 ```go
 // HTTP レベルの応答制御
@@ -249,7 +252,7 @@ res.SetStatusCode(http.StatusNotFound)     // デフォルトは http.StatusOK
 res.Redirect("/login", http.StatusFound)   // 呼ぶと HTML のレンダリングはスキップされる
 
 // HTML <head> のメタデータ
-head.SetTitle("ページタイトル")             // 未設定時は dev.New/govite.New 呼び出し時のデフォルトタイトルを使用
+doc.SetTitle("ページタイトル")              // 未設定時は dev.New/govite.New 呼び出し時のデフォルトタイトルを使用
 ```
 
 ### `Input` の `path`/`query`/`header` タグ
@@ -265,7 +268,10 @@ type ExampleInput struct {
 }
 ```
 
-- 1フィールドにつきタグは1つだけ指定してください。複数指定すると `HandlerFactory.Handler` の呼び出し時（= ルーティング登録時）に panic します。
+- 1フィールドにつきタグは1つだけ指定してください。複数指定すると、開発モード（`dev.New`）では
+  `HandlerFactory.Handler` の呼び出し時（= ルーティング登録時）に panic します。
+  本番モード（`govite.New`）ではこの検証が行われず、`path` > `query` > `header` の優先順で
+  黙って1つだけが採用されます。
 - タグの付いていないフィールドはゼロ値のままです。
 - 対応する値が存在しないフィールドもゼロ値のままです（エラーにはなりません）。
 - 値は存在するがフィールドの型に変換できない場合、`HandleFunc` は呼ばれず `400 Bad Request` が返ります。
